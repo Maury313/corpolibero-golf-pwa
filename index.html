@@ -400,6 +400,10 @@
         </div>
         <span id="previewMetaSummary" class="text-xs muted tabular"></span>
       </div>
+      <label id="previewCooldownRow" class="checkbox-label" style="padding:10px 18px;border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--primary) 6%,var(--card));cursor:pointer;">
+        <input id="previewCooldownCheck" type="checkbox" checked />
+        <span class="text-xs"><strong class="font-medium">Includi stretching finale tutto il corpo</strong> <span class="muted">(+5–6 min · collo, tronco, polsi, gambe, schiena)</span></span>
+      </label>
       <div id="previewExerciseList" class="modal-body" style="gap:8px;"></div>
       <div class="modal-foot">
         <button id="deleteCustomRoutineBtn" type="button" class="btn btn-danger btn-sm hidden">Elimina</button>
@@ -678,6 +682,7 @@
           <button data-effort="Intenso" type="button" class="effort-btn">Intenso</button>
         </div>
       </div>
+      <button id="startCooldownBtn" type="button" class="btn btn-soft hidden" style="width:100%;padding:12px;">Continua con stretching finale (5–6 min)</button>
       <button id="finishSaveBtn" type="button" class="btn btn-primary" style="width:100%;padding:12px;">Salva e vedi progressi</button>
     </div>
 

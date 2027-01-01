@@ -1,5 +1,5 @@
 // CorpoLibero Golf PWA — Service Worker (Offline App Shell + Lazy Audio Cache)
-const CACHE_NAME = 'corpolibero-golf-v6';
+const CACHE_NAME = 'corpolibero-golf-v7';
 const ASSETS = [
   './',
   './index.html',

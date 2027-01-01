@@ -52,7 +52,9 @@
       "prep_skater_hops": 15.36,
       "prep_neck_rotation": 13.82,
       "prep_jump_squat": 14.26,
-      "prep_split_drive": 13.94
+      "prep_split_drive": 13.94,
+      "prep_hamstring_fold": 15.41,
+      "prep_quad_stretch": 14.47
     },
     "diego": {
       "start": 4.8,
@@ -102,7 +104,9 @@
       "prep_neck_rotation": 13.08,
       "prep_jump_squat": 14.74,
       "prep_skater_hops": 15.89,
-      "prep_split_drive": 14.47
+      "prep_split_drive": 14.47,
+      "prep_hamstring_fold": 15.62,
+      "prep_quad_stretch": 14.3
     }
   }
 }

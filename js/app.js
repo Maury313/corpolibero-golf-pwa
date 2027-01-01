@@ -58,6 +58,7 @@ function loadState() {
         preferRealVideo: needsV4Upgrade ? false : Boolean(p.preferRealVideo),
         v4Migrated: true,
         v6Migrated: true,
+        autoCooldown: p.autoCooldown !== undefined ? Boolean(p.autoCooldown) : true,
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -82,6 +83,7 @@ function loadState() {
     preferRealVideo: false,
     v4Migrated: true,
     v6Migrated: true,
+    autoCooldown: true,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -584,17 +586,29 @@ function openPreviewModal(routine) {
   document.getElementById('previewModal').classList.remove('hidden');
 }
 
+const getCooldownRoutine = () => DEFAULT_ROUTINES.find(r => r.id === 'golf_stretching_finale') || null;
+const supportsAutoCooldown = (r) => Boolean(r && !['golf_stretching_finale', 'golf_post18', 'golf_pregiro'].includes(r.id));
+
 function renderPreviewContent() {
   if (!previewRoutine) return;
   const r = previewRoutine;
   const t = getRoutineTiming(r);
+  const cdRow = document.getElementById('previewCooldownRow');
+  const cdCheck = document.getElementById('previewCooldownCheck');
+  const canCd = supportsAutoCooldown(r);
+  if (cdRow) cdRow.classList.toggle('hidden', !canCd);
+  if (cdCheck) cdCheck.checked = canCd && Boolean(state.autoCooldown);
+  const cdRoutine = canCd && state.autoCooldown ? getCooldownRoutine() : null;
+  const baseMins = estimateRoutineMinutes(r, previewRounds);
+  const totalMins = cdRoutine ? baseMins + estimateRoutineMinutes(cdRoutine, 1) : baseMins;
+
   document.getElementById('previewBadge').textContent = r.isCustom ? 'Personalizzata' : r.tag;
   document.getElementById('previewLevel').textContent = r.level;
   document.getElementById('previewTitle').textContent = r.title;
   document.getElementById('previewDesc').textContent = r.description;
   document.getElementById('previewRoundsVal').textContent = previewRounds;
   const effectiveRest = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
-  document.getElementById('previewMetaSummary').textContent = `${estimateRoutineMinutes(r, previewRounds)} min · ${t.work}s / ${effectiveRest}s`;
+  document.getElementById('previewMetaSummary').textContent = `${totalMins} min · ${t.work}s / ${effectiveRest}s`;
   document.getElementById('deleteCustomRoutineBtn').classList.toggle('hidden', !r.isCustom);
 
   document.getElementById('previewExerciseList').innerHTML = r.exercises.map((id, i) => {
@@ -835,11 +849,13 @@ function renderProgress() {
 /* =====================================================================
    WORKOUT PLAYER
    ===================================================================== */
-function buildWorkoutSteps(routine, rounds) {
+function buildWorkoutSteps(routine, rounds, includeCooldown = false) {
   const t = getRoutineTiming(routine);
   const firstEx = resolveExercise(routine.exercises[0]);
   const prepDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstEx, 15) : 5;
   const steps = [{ phase: 'prepare', duration: prepDur, exercise: firstEx, label: 'Preparati' }];
+  const cdRoutine = includeCooldown && supportsAutoCooldown(routine) ? getCooldownRoutine() : null;
+
   for (let r = 1; r <= rounds; r++) {
     routine.exercises.forEach((id, i) => {
       const ex = resolveExercise(id);
@@ -854,18 +870,45 @@ function buildWorkoutSteps(routine, rounds) {
       }
     });
   }
+
+  // Seamless full-body post-workout stretching (5-6 min)
+  if (cdRoutine && cdRoutine.exercises.length) {
+    const cdT = getRoutineTiming(cdRoutine);
+    const firstCd = resolveExercise(cdRoutine.exercises[0]);
+    if (firstCd) {
+      const transDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstCd, Math.max(cdT.rest, 15)) : cdT.rest;
+      steps.push({ phase: 'rest', duration: transDur, exercise: firstCd, label: 'Verso lo stretching finale' });
+    }
+    cdRoutine.exercises.forEach((id, i) => {
+      const ex = resolveExercise(id);
+      if (!ex) return;
+      steps.push({ phase: 'work', duration: cdT.work, exercise: ex, label: `Stretching finale · ${i + 1}/${cdRoutine.exercises.length}` });
+      const lastCd = i === cdRoutine.exercises.length - 1;
+      if (!lastCd && cdT.rest > 0) {
+        const nextEx = resolveExercise(cdRoutine.exercises[i + 1]);
+        if (nextEx) {
+          const restDur = state.voiceEnabled ? coach.getRecommendedPrepSec(nextEx, Math.max(cdT.rest, 15)) : cdT.rest;
+          steps.push({ phase: 'rest', duration: restDur, exercise: nextEx, label: 'Stretching finale' });
+        }
+      }
+    });
+  }
   return steps;
 }
 
-function startWorkout(routine, rounds) {
+function startWorkout(routine, rounds, includeCooldownOverride) {
   if (!routine || !routine.exercises.length) return;
+  const includeCooldown = includeCooldownOverride !== undefined
+    ? Boolean(includeCooldownOverride)
+    : (supportsAutoCooldown(routine) && Boolean(state.autoCooldown));
   ensureAudioCtx();
   coach.unlockAudio();
   closePreviewModal();
   player.active = true;
   player.paused = false;
   player.routine = routine;
-  player.steps = buildWorkoutSteps(routine, rounds || getRoutineTiming(routine).rounds);
+  player.includedCooldown = includeCooldown || !supportsAutoCooldown(routine);
+  player.steps = buildWorkoutSteps(routine, rounds || getRoutineTiming(routine).rounds, includeCooldown);
   player.index = 0;
   player.elapsedSec = 0;
   player.effort = 'Ottimo';
@@ -1021,6 +1064,8 @@ function completeWorkout() {
   document.getElementById('completeSummaryText').textContent = `Hai completato "${player.routine.title}". Buon gioco!`;
   document.getElementById('completeDuration').textContent = `${mins} min`;
   document.getElementById('completeStreak').textContent = `${state.history.some(h => h.day === dateKey()) ? computeStreak() : computeStreak() + 1} gg`;
+  const cdBtn = document.getElementById('startCooldownBtn');
+  if (cdBtn) cdBtn.classList.toggle('hidden', Boolean(player.includedCooldown || !getCooldownRoutine()));
 }
 
 function finishAndSaveWorkout() {
@@ -1210,7 +1255,37 @@ function bindEvents() {
   document.getElementById('previewModal').addEventListener('click', e => { if (e.target.id === 'previewModal') closePreviewModal(); });
   document.getElementById('previewRoundsDec').addEventListener('click', () => { if (previewRounds > 1) { previewRounds--; renderPreviewContent(); } });
   document.getElementById('previewRoundsInc').addEventListener('click', () => { if (previewRounds < 5) { previewRounds++; renderPreviewContent(); } });
-  document.getElementById('startFromPreviewBtn').addEventListener('click', () => { if (previewRoutine) startWorkout(previewRoutine, previewRounds); });
+  const cdCheck = document.getElementById('previewCooldownCheck');
+  if (cdCheck) {
+    cdCheck.addEventListener('change', e => {
+      state.autoCooldown = Boolean(e.target.checked);
+      saveState();
+      renderPreviewContent();
+    });
+  }
+  document.getElementById('startFromPreviewBtn').addEventListener('click', () => {
+    if (previewRoutine) startWorkout(previewRoutine, previewRounds, Boolean(supportsAutoCooldown(previewRoutine) && state.autoCooldown));
+  });
+  const startCdBtn = document.getElementById('startCooldownBtn');
+  if (startCdBtn) {
+    startCdBtn.addEventListener('click', () => {
+      const cdRoutine = getCooldownRoutine();
+      if (!cdRoutine) return;
+      state.history.push({
+        id: 'w_' + Date.now(),
+        ts: Date.now(),
+        day: dateKey(),
+        routineId: player.routine ? player.routine.id : null,
+        goals: player.routine && Array.isArray(player.routine.goals) ? [...player.routine.goals] : [],
+        title: player.routine ? player.routine.title : 'Sessione golf',
+        minutes: Math.max(1, Math.round(player.elapsedSec / 60)),
+        effort: player.effort
+      });
+      saveState();
+      updateHeaderStats();
+      startWorkout(cdRoutine, 1, false);
+    });
+  }
   document.getElementById('deleteCustomRoutineBtn').addEventListener('click', () => {
     if (!previewRoutine || !previewRoutine.isCustom) return;
     state.customRoutines = state.customRoutines.filter(r => r.id !== previewRoutine.id);

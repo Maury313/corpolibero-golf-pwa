@@ -1380,6 +1380,59 @@ export function renderCanvasDemo(canvas, type, tSec, labelEl, exId = '') {
       break;
     }
 
+    /* -------------------- 36. HAMSTRING FORWARD FOLD -------------------- */
+    case 'hamstring_fold':
+    case 'forward_fold': {
+      const f = cycle;
+      phase = f > 0.55 ? 'Rilassa testa e spalle verso terra' : 'Risali lento una vertebra alla volta';
+      drawShadow(ctx, 236, 44, t);
+      const ankle = { x: 230, y: FLOOR_Y - 8 };
+      const hip = { x: 222 - f * 6, y: 144 - f * 2 };
+      const shoulder = { x: lerp(224, 278, f), y: lerp(88, 174, f) };
+      const head = { x: shoulder.x + lerp(4, 12, f), y: shoulder.y + lerp(-22, 24, f) };
+      const wrist = { x: shoulder.x + lerp(8, -2, f), y: shoulder.y + lerp(54, 62, f) };
+
+      drawLegSide(ctx, { x: hip.x - 5, y: hip.y }, { x: ankle.x - 8, y: ankle.y }, t, false, -1, 0, 1, 50, 48);
+      drawArmSide(ctx, { x: shoulder.x - 3, y: shoulder.y + 4 }, { x: wrist.x - 5, y: wrist.y }, t, false, 1, 34, 34);
+      drawTorsoSide(ctx, hip, shoulder, t, 0.94);
+      drawHeadProfile(ctx, head, lerp(0.06, Math.PI * 0.62, f), 1, t);
+      drawLegSide(ctx, hip, ankle, t, true, -1, 0, 1, 50, 48);
+      drawArmSide(ctx, { x: shoulder.x + 3, y: shoulder.y + 4 }, wrist, t, true, 1, 34, 34);
+      drawFocusRing(ctx, 224, 176, 22, t.primary);
+      drawArrow(ctx, 326, f > 0.5 ? 118 : 196, 326, f > 0.5 ? 196 : 118, t.warning);
+      break;
+    }
+
+    /* -------------------- 37. STANDING QUAD STRETCH -------------------- */
+    case 'quad_stretch': {
+      const pull = cycle;
+      phase = pull > 0.5 ? 'Tallone verso il gluteo · Bacino neutro' : 'Tieni le ginocchia vicine e respira';
+      drawShadow(ctx, 238, 38, t);
+      const standAnkle = { x: 242, y: FLOOR_Y - 8 };
+      const hip = { x: 238, y: 146 };
+      const shoulder = { x: 240, y: 92 };
+      const head = { x: 243, y: 69 };
+
+      // Standing leg (straight & steady)
+      drawLegSide(ctx, hip, standAnkle, t, false, -1, 0, 1, 48, 47);
+      // Forward stabilizing arm
+      drawArmSide(ctx, { x: shoulder.x + 2, y: shoulder.y + 6 }, { x: shoulder.x + 34, y: shoulder.y + 24 }, t, false, 1, 32, 30);
+      // Bent stretching leg pulled gently behind with knees aligned
+      const knee = { x: 238, y: 192 };
+      const heel = { x: 204 - pull * 12, y: 162 - pull * 12 };
+      drawTorsoSide(ctx, hip, shoulder, t, 0.94);
+      drawHeadProfile(ctx, head, 0.04, 1, t);
+      // Front stretching thigh + shin + shoe
+      drawSegment(ctx, hip, knee, 12.5, 9.5, t.shorts);
+      drawSegment(ctx, knee, heel, 9, 5.8, t.skin, t.skinRim);
+      drawShoe(ctx, heel, -1.9, 1, t.shoe, t.sole, t.primary);
+      // Hand reaching back holding the ankle
+      drawArmSide(ctx, { x: shoulder.x - 4, y: shoulder.y + 6 }, heel, t, true, 1, 40, 38);
+      drawFocusRing(ctx, 234, 174, 21, t.primary);
+      drawArrow(ctx, 180, 188, 194, 146, t.warning);
+      break;
+    }
+
     default: {
       // Fallback: standing athletic posture
       const lift = cycle * 12;
@@ -1496,6 +1549,10 @@ export function getExerciseSvg(type) {
       return `<svg viewBox="0 0 160 135" class="ex-svg">${floor}${h(38,106,7.5)}<line x1="46" y1="112" x2="96" y2="112" ${s}/><path d="M96 112 L106 86 L128 102" ${p}/></svg>`;
     case 'twist':
       return `<svg viewBox="0 0 160 135" class="ex-svg">${floor}<line x1="80" y1="84" x2="66" y2="117" ${s}/><line x1="80" y1="84" x2="94" y2="117" ${s}/>${h(80,34)}<line x1="80" y1="45" x2="80" y2="84" ${s}/><line x1="52" y1="60" x2="108" y2="60" ${p}/></svg>`;
+    case 'forward_fold':
+      return `<svg viewBox="0 0 160 135" class="ex-svg">${floor}<line x1="68" y1="117" x2="68" y2="62" ${s}/><path d="M68 62 Q94 64 102 92" ${p}/>${h(106,102,7.5)}<line x1="92" y1="80" x2="88" y2="114" ${p}/></svg>`;
+    case 'quad_stretch':
+      return `<svg viewBox="0 0 160 135" class="ex-svg">${floor}<line x1="82" y1="117" x2="82" y2="68" ${s}/><line x1="82" y1="68" x2="82" y2="38" ${s}/>${h(82,26)}<path d="M82 68 L74 96 L56 76" ${p}/><path d="M82 46 L62 66 L56 76" ${p}/></svg>`;
     default:
       return `<svg viewBox="0 0 160 135" class="ex-svg">${floor}${h(80,28)}<line x1="80" y1="39" x2="80" y2="78" ${s}/><line x1="80" y1="48" x2="62" y2="68" ${p}/><line x1="80" y1="48" x2="98" y2="68" ${p}/><line x1="80" y1="78" x2="72" y2="116" ${s}/><line x1="80" y1="78" x2="88" y2="116" ${s}/></svg>`;
   }

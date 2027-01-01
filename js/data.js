@@ -534,6 +534,32 @@ export const CATEGORY_LABELS = {
         svgType: 'lunge',
         defaultVideoId: 'GBX5ce_EcXM',
         videoAuthor: 'Advantage Physiotherapy Ltd'
+      },
+      {
+        id: 'hamstring_fold',
+        name: 'Allungamento femorali e schiena',
+        category: 'anche',
+        target: 'Femorali, polpacci, bassa schiena, collo',
+        cue: 'In piedi con piedi larghi quanto le anche e ginocchia morbide, fletti lentamente il busto avanti lasciando cadere braccia e testa. Respira profondo e risali una vertebra alla volta.',
+        golf: 'Scioglie tutta la catena posteriore dopo squat, affondi e camminata sul percorso, proteggendo i lombi.',
+        breath: 'Espira lasciando cadere il peso verso terra',
+        easy: 'Appoggia le mani sulle tibie o sulle cosce senza forzare',
+        lowImpact: true,
+        standing: true,
+        svgType: 'forward_fold'
+      },
+      {
+        id: 'quad_stretch',
+        name: 'Allungamento quadricipiti in piedi',
+        category: 'anche',
+        target: 'Quadricipiti, flessori d\'anca, equilibrio',
+        cue: 'In piedi in equilibrio, porta il tallone verso il gluteo afferrando la caviglia e tenendo le ginocchia vicine e il bacino neutro. Cambia gamba a metà tempo.',
+        golf: 'Riduce la tensione anteriore su cosce e anche aiutando a mantenere una postura sciolta ed eretta.',
+        breath: 'Respira lento mantenendo spalle rilassate',
+        easy: 'Appoggia una mano al muro o a una sedia per stabilità',
+        lowImpact: true,
+        standing: true,
+        svgType: 'quad_stretch'
       }
     ];
 
@@ -672,6 +698,20 @@ export const CATEGORY_LABELS = {
         workOverride: 45,
         restOverride: 10,
         exercises: ['breathing', 'figure_four', 'hip_9090', 'spinal_twist', 'child_pose', 'wrist_mobility']
+      },
+      {
+        id: 'golf_stretching_finale',
+        title: 'Stretching Completo Fine Allenamento (5–6 min)',
+        description: 'Defaticamento dolce su tutto il corpo dalla testa ai piedi: collo, tronco, polsi, femorali, quadricipiti, glutei, schiena e respiro finale.',
+        tag: 'Schiena & Recupero',
+        category: 'prevenzione',
+        goals: ['schiena', 'resistenza', 'rotazione'],
+        effortType: 'mobilita',
+        level: 'Tutti i livelli',
+        defaultRounds: 1,
+        workOverride: 30,
+        restOverride: 10,
+        exercises: ['neck_rotation', 'side_reach', 'wrist_mobility', 'hamstring_fold', 'quad_stretch', 'figure_four', 'child_pose', 'breathing']
       }
     ];
 
