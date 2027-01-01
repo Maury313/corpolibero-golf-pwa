@@ -613,12 +613,17 @@
 
       <div class="player-grid">
         <div class="demo-frame">
+          <div class="demo-topbar">
+            <span id="demoPhaseBadge" class="demo-phase-label">Dimostrazione</span>
+            <div class="flex-row" style="gap:6px;flex-shrink:0;">
+              <span id="wakeLockBadge" class="demo-wake-pill hidden" title="Schermo sempre acceso">Schermo ON</span>
+              <span id="demoModeBadge" class="demo-mode-pill">3D LIVE</span>
+            </div>
+          </div>
           <div class="demo-stage">
             <canvas id="playerDemoCanvas" width="640" height="400"></canvas>
             <video id="playerCustomVideo" class="hidden" loop muted playsinline controls></video>
             <iframe id="playerCustomIframe" class="hidden" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Video esercizio"></iframe>
-            <span id="demoPhaseBadge" class="demo-chip demo-chip-left">Dimostrazione</span>
-            <span id="demoModeBadge" class="demo-chip demo-chip-right">3D LIVE</span>
           </div>
           <div class="demo-controls">
             <div class="flex-row">

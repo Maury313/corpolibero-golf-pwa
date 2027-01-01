@@ -902,6 +902,38 @@ function buildWorkoutSteps(routine, rounds, includeCooldown = false) {
   return steps;
 }
 
+let wakeLockSentinel = null;
+function setWakeLockBadge(active) {
+  const badge = document.getElementById('wakeLockBadge');
+  if (badge) badge.classList.toggle('hidden', !active);
+}
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+  if (wakeLockSentinel && !wakeLockSentinel.released) return;
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    setWakeLockBadge(true);
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+      setWakeLockBadge(false);
+    });
+  } catch {
+    setWakeLockBadge(false);
+  }
+}
+async function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel && !wakeLockSentinel.released) await wakeLockSentinel.release();
+  } catch { /* ignore */ }
+  wakeLockSentinel = null;
+  setWakeLockBadge(false);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && player.active && !player.paused) {
+    requestWakeLock();
+  }
+});
+
 function startWorkout(routine, rounds, includeCooldownOverride) {
   if (!routine || !routine.exercises.length) return;
   const includeCooldown = includeCooldownOverride !== undefined
@@ -919,9 +951,12 @@ function startWorkout(routine, rounds, includeCooldownOverride) {
   player.elapsedSec = 0;
   player.effort = 'Ottimo';
   demoState.paused = false;
+  requestWakeLock();
 
   document.getElementById('playerRoutineTitle').textContent = routine.title;
-  document.getElementById('playerActiveBody').classList.remove('hidden');
+  const bodyEl = document.getElementById('playerActiveBody');
+  bodyEl.classList.remove('hidden');
+  bodyEl.scrollTop = 0;
   document.getElementById('playerControlsBar').classList.remove('hidden');
   document.getElementById('playerCompleteBody').classList.add('hidden');
   document.getElementById('workoutPlayer').classList.remove('hidden');
@@ -964,6 +999,8 @@ function loadStep(idx) {
     if (nextRest && nextRest.exercise) coach.preloadClip(`prep_${nextRest.exercise.id}`);
   }
   if (step.phase === 'rest') { chimeRestStart(state.audio); coach.onRest(step.exercise, step.duration); }
+  const bodyEl = document.getElementById('playerActiveBody');
+  if (bodyEl) bodyEl.scrollTop = 0;
   renderPlayerUI();
 }
 
@@ -1048,8 +1085,13 @@ function togglePause() {
     if (player.paused) v.pause();
     else v.play().catch(() => {});
   }
-  if (player.paused) coach.onPause();
-  else coach.onResume();
+  if (player.paused) {
+    releaseWakeLock();
+    coach.onPause();
+  } else {
+    requestWakeLock();
+    coach.onResume();
+  }
   updatePauseIcons();
 }
 
@@ -1097,6 +1139,7 @@ function exitPlayer() {
   player.active = false;
   player.paused = false;
   demoState.paused = false;
+  releaseWakeLock();
   coach.stop();
   const v = document.getElementById('playerCustomVideo');
   const f = document.getElementById('playerCustomIframe');

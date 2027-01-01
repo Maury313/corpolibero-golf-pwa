@@ -1,4 +1,4 @@
-const CACHE_NAME = 'corpolibero-golf-v8';
+const CACHE_NAME = 'corpolibero-golf-v9';
 const ASSETS = [
   './',
   './index.html',

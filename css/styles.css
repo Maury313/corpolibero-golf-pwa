@@ -665,6 +665,42 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary)
   border: 0;
 }
 .demo-stage video { object-fit: contain; background: #000; }
+.demo-topbar {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demo-phase-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-mode-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 650;
+  background: var(--primary-soft);
+  color: var(--primary);
+  white-space: nowrap;
+}
+.demo-wake-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+  white-space: nowrap;
+}
 .demo-chip {
   position: absolute;
   top: 10px;
@@ -699,9 +735,10 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary)
   flex-direction: column;
 }
 .player-head {
-  height: calc(56px + env(safe-area-inset-top));
+  height: calc(54px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 16px 0;
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -713,15 +750,19 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary)
 .player-body {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   max-width: 900px;
   width: 100%;
   margin: 0 auto;
-  padding: 18px 16px;
+  padding: 12px 14px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+@media (min-width: 820px) and (min-height: 760px) {
+  .player-body { justify-content: center; padding: 18px 16px; gap: 14px; }
 }
 .player-grid { width: 100%; max-width: 780px; display: grid; grid-template-columns: 1fr; gap: 16px; align-items: center; }
 .timer-wrap { position: relative; width: 158px; height: 158px; display: flex; align-items: center; justify-content: center; }
