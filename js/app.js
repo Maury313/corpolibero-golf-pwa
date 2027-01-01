@@ -39,22 +39,22 @@ function loadState() {
     if (raw) {
       const p = JSON.parse(raw);
       const validGoals = Array.isArray(p.selectedGoals) ? p.selectedGoals.filter(id => GOAL_MAP[id]) : defaultGoals;
-      const needsV3Upgrade = !p.v3Migrated;
+      const needsV4Upgrade = !p.v4Migrated;
       return {
         theme: p.theme || 'auto',
         intensity: p.intensity || 'equilibrato',
         lowImpact: Boolean(p.lowImpact),
         audio: p.audio !== undefined ? Boolean(p.audio) : true,
         voiceEnabled: p.voiceEnabled !== undefined ? Boolean(p.voiceEnabled) : true,
-        voiceStyle: needsV3Upgrade ? 'motivante' : (p.voiceStyle || 'motivante'),
-        voiceRate: needsV3Upgrade ? 1.12 : (Number(p.voiceRate) || 1.12),
+        voiceStyle: needsV4Upgrade ? 'motivante' : (p.voiceStyle || 'motivante'),
+        voiceRate: needsV4Upgrade ? 1.02 : (Number(p.voiceRate) || 1.02),
         voiceURI: p.voiceURI || '',
         weeklyGoal: Number(p.weeklyGoal) || 4,
         selectedGoals: validGoals.length > 0 ? validGoals : defaultGoals,
         showPlan: p.showPlan !== undefined ? Boolean(p.showPlan) : true,
         onboarded: Boolean(p.onboarded),
-        preferRealVideo: needsV3Upgrade ? false : Boolean(p.preferRealVideo),
-        v3Migrated: true,
+        preferRealVideo: needsV4Upgrade ? false : Boolean(p.preferRealVideo),
+        v4Migrated: true,
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -69,14 +69,14 @@ function loadState() {
     audio: true,
     voiceEnabled: true,
     voiceStyle: 'motivante',
-    voiceRate: 1.12,
+    voiceRate: 1.02,
     voiceURI: '',
     weeklyGoal: 4,
     selectedGoals: defaultGoals,
     showPlan: true,
     onboarded: false,
     preferRealVideo: false,
-    v3Migrated: true,
+    v4Migrated: true,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -1128,7 +1128,7 @@ function bindEvents() {
     saveState();
   });
   document.getElementById('testVoiceBtn').addEventListener('click', () => {
-    coach.speak('VIA! Ottimo ritmo! Spalle sciolte, core forte e gira il tronco con energia!', 'high', { forceEnabled: true, boost: 1.4 });
+    coach.speak('Si parte, ottimo ritmo. Spalle sciolte, core saldo e ruota il tronco con fluidità.', 'high', { forceEnabled: true });
   });
 
   document.getElementById('openGoalsModalBtn').addEventListener('click', openGoalsModal);

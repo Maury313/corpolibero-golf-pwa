@@ -1,44 +1,59 @@
-// CorpoLibero Golf PWA — High-Energy Italian Voice Coach & Upbeat Web Audio Chimes
+// CorpoLibero Golf PWA — Natural, Warm & Energetic Italian Voice Coach (Anti-Robotic Tuning)
 
 const synthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let availableVoices = [];
 let audioCtx = null;
 let captionTimer = null;
 
-const PREPARE_PUNCHY = [
-  name => `Ehi, ci siamo! Prepara ${name}! Carico!`,
-  name => `Pronto a spingere? Prossimo: ${name}!`,
-  name => `Focus totale! Si parte tra un attimo con ${name}!`
+// Natural spoken Italian phrasing (avoid ALL-CAPS shouting which distorts Web Speech prosody)
+const PREPARE_LINES = [
+  name => `Ci siamo, prepara ${name}. Respira e prendi posizione.`,
+  name => `Prossimo esercizio, ${name}. Prepara bene la postura.`,
+  name => `Tra poco si parte con ${name}. Rilassa le spalle.`
 ];
 
-const START_PUNCHY = [
-  'Dai così, energia e controllo!',
-  'Spalle sciolte, ritmo vivo!',
-  'Spingi bene! Ogni rep allunga il tuo drive!',
-  'Forza! Fallo bello pulito e dinamico!',
-  'Testa ferma, core attivo! Grande!'
+const START_LINES = [
+  'Ottimo ritmo, controllo e fluidità.',
+  'Spingi bene e mantieni il centro saldo.',
+  'Bene così, spalle basse e respiro regolare.',
+  'Cerca la massima qualità in ogni movimento.',
+  'Benissimo, senti lavorare il corpo per il tuo swing.'
 ];
 
-const HALFWAY_PUNCHY = [
-  'SEI A METÀ! Non mollare, stai andando forte!',
-  'OTTIMO RITMO! Tieni alto il livello fino in fondo!',
-  'FORZA, SEI GIÀ A METÀ! Postura bella solida!',
-  'SPETTACOLO! Ancora pochi secondi così!'
+const HALFWAY_LINES = [
+  'Sei a metà, stai andando benissimo.',
+  'Ottimo ritmo, continua così fino alla fine.',
+  'A metà tempo. Mantieni la postura bella pulita.',
+  'Perfetto, ultimi secondi con grande controllo.'
 ];
 
-const REST_PUNCHY = [
-  'OTTIMO LAVORO! Scarica le spalle e respira!',
-  'GRANDE! Un bel respiro e ricarica!',
-  'BOOM, FATTO! Recupera veloce!'
+const REST_LINES = [
+  'Stop, ottimo lavoro. Sciogli le spalle e respira.',
+  'Ben fatto. Prendi un bel respiro profondo.',
+  'Ottimo così. Recupera con calma.'
 ];
 
-const DONE_PUNCHY = [
-  'CHE SESSIONE! Hai spaccato! Il tuo swing volerà!',
-  'FANTASTICO! Costanza da campione, buonissimo gioco!',
-  'GRANDISSIMO LAVORO! Oggi hai fatto la differenza sul tuo corpo!'
+const DONE_LINES = [
+  'Davvero un ottimo lavoro, il tuo swing ti ringrazierà.',
+  'Sessione completata alla grande. Complimenti per la costanza.',
+  'Benissimo, oggi hai fatto un bel passo avanti.'
 ];
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+// Novelty/robotic macOS/iOS voices to push to the bottom
+const ROBOTIC_PATTERN = /eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|albert|boing|bells|bubbles|cellos|espeak|compact/i;
+
+function scoreItalianVoice(v) {
+  const name = v.name || '';
+  if (ROBOTIC_PATTERN.test(name)) return -10;
+  let score = 0;
+  if (/premium|enhanced|migliorata|neural|natural/i.test(name)) score += 50;
+  if (/google\s+italiano/i.test(name)) score += 45;
+  if (/federica|eloisa|isabella|elsa|diego|paola|alice|luca|cosimo/i.test(name)) score += 20;
+  if (!v.localService) score += 8; // network neural voices generally sound smoother
+  return score;
+}
 
 export function ensureAudioCtx() {
   if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
@@ -48,7 +63,7 @@ export function ensureAudioCtx() {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
 }
 
-export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.1, delay = 0) {
+export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.09, delay = 0) {
   if (!enabled) return;
   try {
     ensureAudioCtx();
@@ -59,7 +74,7 @@ export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume =
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -68,37 +83,33 @@ export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume =
   } catch { /* ignore */ }
 }
 
-// Upbeat, bright athletic cues
-export const chimeCountdown = on => playTone(on, 640, 0.08, 'triangle', 0.09);
+// Clean, warm upbeat chimes
+export const chimeCountdown = on => playTone(on, 587, 0.08, 'sine', 0.08);
 export const chimeWorkStart = on => {
-  playTone(on, 587, 0.10, 'triangle', 0.11, 0);
-  playTone(on, 784, 0.10, 'triangle', 0.12, 0.08);
-  playTone(on, 1046, 0.22, 'triangle', 0.13, 0.16);
+  playTone(on, 523, 0.10, 'triangle', 0.09, 0);
+  playTone(on, 659, 0.10, 'triangle', 0.10, 0.08);
+  playTone(on, 784, 0.22, 'triangle', 0.10, 0.16);
 };
 export const chimeRestStart = on => {
-  playTone(on, 523, 0.14, 'sine', 0.09, 0);
-  playTone(on, 392, 0.24, 'sine', 0.08, 0.11);
+  playTone(on, 523, 0.14, 'sine', 0.08, 0);
+  playTone(on, 392, 0.24, 'sine', 0.07, 0.11);
 };
 export const chimeHalfway = on => {
-  playTone(on, 740, 0.09, 'triangle', 0.10, 0);
-  playTone(on, 880, 0.12, 'triangle', 0.11, 0.10);
+  playTone(on, 659, 0.09, 'sine', 0.09, 0);
+  playTone(on, 784, 0.12, 'sine', 0.09, 0.10);
 };
 export const chimeComplete = on => {
-  playTone(on, 523, 0.14, 'triangle', 0.11, 0);
-  playTone(on, 659, 0.14, 'triangle', 0.11, 0.10);
-  playTone(on, 784, 0.16, 'triangle', 0.12, 0.20);
-  playTone(on, 1046, 0.36, 'triangle', 0.13, 0.31);
-  playTone(on, 1318, 0.45, 'sine', 0.09, 0.40);
+  playTone(on, 523, 0.14, 'triangle', 0.10, 0);
+  playTone(on, 659, 0.14, 'triangle', 0.10, 0.10);
+  playTone(on, 784, 0.16, 'triangle', 0.11, 0.20);
+  playTone(on, 1046, 0.36, 'sine', 0.11, 0.31);
 };
 
 export function createVoiceCoach(getState, escapeHtml) {
   function getItalianVoices() {
     return availableVoices
       .filter(v => (v.lang || '').toLowerCase().startsWith('it'))
-      .sort((a, b) => {
-        const sc = v => /natural|neural|google|alice|federica|eloisa|elsa|luca|diego|isabella/i.test(v.name) ? 1 : 0;
-        return sc(b) - sc(a);
-      });
+      .sort((a, b) => scoreItalianVoice(b) - scoreItalianVoice(a));
   }
 
   function getSelectedVoice() {
@@ -108,6 +119,7 @@ export function createVoiceCoach(getState, escapeHtml) {
       const exact = availableVoices.find(v => v.voiceURI === st.voiceURI);
       if (exact) return exact;
     }
+    // Always pick the highest-ranked natural Italian voice
     return it[0] || availableVoices[0] || null;
   }
 
@@ -124,7 +136,9 @@ export function createVoiceCoach(getState, escapeHtml) {
     }
 
     const it = getItalianVoices();
-    const list = it.length > 0 ? it : availableVoices;
+    const cleanIt = it.filter(v => !ROBOTIC_PATTERN.test(v.name || ''));
+    const list = cleanIt.length > 0 ? cleanIt : (it.length > 0 ? it : availableVoices);
+
     if (list.length === 0) {
       sel.innerHTML = `<option value="">Voce predefinita di sistema</option>`;
       sel.disabled = false;
@@ -132,14 +146,13 @@ export function createVoiceCoach(getState, escapeHtml) {
       return;
     }
     sel.disabled = false;
-    sel.innerHTML = list.map(v =>
-      `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
-    ).join('');
+    sel.innerHTML = list.map(v => {
+      const hd = /premium|enhanced|migliorata|neural|natural|google\s+italiano/i.test(v.name || '') ? ' · HD' : '';
+      return `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)}${hd}</option>`;
+    }).join('');
     const chosen = getSelectedVoice();
     if (chosen) sel.value = chosen.voiceURI;
-    status.textContent = it.length > 0
-      ? `${it.length} ${it.length === 1 ? 'voce italiana disponibile' : 'voci italiane disponibili'}. Suggerimento: prova le voci "Google" o "Enhanced" per più espressività.`
-      : 'Nessuna voce it-IT dedicata trovata: verrà usata quella del dispositivo.';
+    status.textContent = 'Per la voce più umana su iPhone: Impostazioni → Accessibilità → Contenuto letto ad alta voce → Voci → Italiano → scarica "Federica" o "Alice (Migliorata)". Su Android scegli la voce "Google" in qualità alta.';
   }
 
   function refreshVoices() {
@@ -170,7 +183,7 @@ export function createVoiceCoach(getState, escapeHtml) {
 
   function speak(text, priority = 'normal', opts = {}) {
     const st = getState();
-    const { forceEnabled = false, boost = 0 } = typeof opts === 'boolean' ? { forceEnabled: opts } : opts;
+    const { forceEnabled = false } = typeof opts === 'boolean' ? { forceEnabled: opts } : opts;
     if (text) showCaption(text);
     if ((!st.voiceEnabled && !forceEnabled) || !synthSupported || !text) return;
     try {
@@ -181,17 +194,17 @@ export function createVoiceCoach(getState, escapeHtml) {
       utter.lang = 'it-IT';
       utter.volume = 1.0;
 
-      const baseRate = Number(st.voiceRate) || 1.12;
+      // Keep pitch & rate in natural human sweet-spot to avoid metallic/robotic distortion!
+      const userRate = Number(st.voiceRate) || 1.02;
       if (st.voiceStyle === 'motivante') {
-        // Energetic, bright, lively trainer delivery!
-        utter.rate = Math.max(0.85, Math.min(1.38, baseRate + boost * 0.04));
-        utter.pitch = Math.min(1.32, 1.12 + boost * 0.08);
+        utter.rate = Math.max(0.90, Math.min(1.18, userRate));
+        utter.pitch = 1.02;
       } else if (st.voiceStyle === 'calmo') {
-        utter.rate = Math.max(0.82, Math.min(1.2, baseRate - 0.08));
-        utter.pitch = 0.99;
+        utter.rate = Math.max(0.86, Math.min(1.06, userRate - 0.06));
+        utter.pitch = 0.98;
       } else {
-        utter.rate = Math.max(0.85, Math.min(1.3, baseRate));
-        utter.pitch = 1.06;
+        utter.rate = Math.max(0.92, Math.min(1.15, userRate));
+        utter.pitch = 1.0;
       }
 
       const v = getSelectedVoice();
@@ -206,38 +219,38 @@ export function createVoiceCoach(getState, escapeHtml) {
     speak,
     onPrepare(ex) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Pronti: ${ex.name}!`, 'high', { boost: 0.5 });
+      if (style === 'essenziale') speak(`Preparati, ${ex.name}.`, 'high');
       else if (style === 'calmo') speak(`Preparati con calma per ${ex.name}. Prendi postura e respira.`, 'high');
-      else speak(pick(PREPARE_PUNCHY)(ex.name), 'high', { boost: 1 });
+      else speak(pick(PREPARE_LINES)(ex.name), 'high');
     },
     onWorkStart(ex) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Via! ${ex.name}!`, 'high', { boost: 1 });
+      if (style === 'essenziale') speak(`Via, ${ex.name}.`, 'high');
       else if (style === 'calmo') speak(`Inizia ${ex.name}. ${ex.breath}.`, 'high');
-      else speak(`VIA! ${ex.name}! ${pick(START_PUNCHY)}`, 'high', { boost: 1.4 });
+      else speak(`Si parte, ${ex.name}. ${pick(START_LINES)}`, 'high');
     },
     onHalfway(ex, stepTotal) {
       const style = getState().voiceStyle;
       const bilateral = /metà|lato/i.test(ex.cue);
       if (bilateral) {
-        speak(style === 'essenziale' ? 'Cambia lato!' : 'METÀ! Cambia lato adesso! Forza, ritmo!', 'high', { boost: 1.3 });
+        speak(style === 'essenziale' ? 'Cambia lato.' : 'Metà tempo, cambia lato con controllo.', 'high');
       } else if (style === 'motivante' && stepTotal >= 25) {
-        speak(pick(HALFWAY_PUNCHY), 'normal', { boost: 1.2 });
+        speak(pick(HALFWAY_LINES), 'normal');
       }
     },
     onRest(nextEx) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Stop! Poi ${nextEx.name}`, 'high');
-      else if (style === 'calmo') speak(`Stop, rilassa le spalle. Respira lento. Tra poco: ${nextEx.name}.`, 'high');
-      else speak(`${pick(REST_PUNCHY)} Prossimo: ${nextEx.name}!`, 'high', { boost: 0.8 });
+      if (style === 'essenziale') speak(`Stop. Poi ${nextEx.name}.`, 'high');
+      else if (style === 'calmo') speak(`Stop e rilassa le spalle. Respira lento. Tra poco, ${nextEx.name}.`, 'high');
+      else speak(`${pick(REST_LINES)} Tra poco, ${nextEx.name}.`, 'high');
     },
     onCountdown(sec) {
       if (getState().voiceStyle === 'essenziale') return;
-      const w = sec === 3 ? 'Tre!' : sec === 2 ? 'Due!' : sec === 1 ? 'Uno!' : '';
-      if (w) speak(w, 'normal', { boost: 1.6 });
+      const w = sec === 3 ? 'Tre' : sec === 2 ? 'Due' : sec === 1 ? 'Uno' : '';
+      if (w) speak(w, 'normal');
     },
     onComplete(title) {
-      speak(`WOW! Hai completato ${title}! ${pick(DONE_PUNCHY)}`, 'high', { boost: 1.5 });
+      speak(`Ottimo, hai completato ${title}. ${pick(DONE_LINES)}`, 'high');
     }
   };
 }
