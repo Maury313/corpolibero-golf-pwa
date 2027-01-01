@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CorpoLibero Golf — Allenamento a casa senza attrezzi</title>
+  <meta name="description" content="Progressive Web App per il benessere e la preparazione atletica del golfista a casa senza attrezzi: elasticità del tronco, distanza, stabilità, voce guida e dimostrazioni video." />
+  <meta name="theme-color" content="#1f6f54" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CorpoLibero Golf" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button id="brandBtn" type="button" class="brand" aria-label="Torna alle schede">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 21V4"></path>
+            <path d="M7 4l11 4-11 4"></path>
+            <ellipse cx="10.5" cy="20.2" rx="6.5" ry="1.6"></ellipse>
+          </svg>
+        </span>
+        <span>
+          <span class="brand-title">CorpoLibero Golf</span>
+          <span class="brand-sub">Swing, elasticità e distanza a casa</span>
+        </span>
+      </button>
+
+      <nav class="desktop-nav" aria-label="Navigazione principale">
+        <button data-nav="schede" type="button" class="nav-btn active">Schede</button>
+        <button data-nav="esercizi" type="button" class="nav-btn">Esercizi</button>
+        <button data-nav="crea" type="button" class="nav-btn">Crea</button>
+        <button data-nav="progressi" type="button" class="nav-btn">Progressi</button>
+      </nav>
+
+      <div class="header-actions">
+        <span class="icon-pill tabular" title="Giorni consecutivi">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" class="text-warning" aria-hidden="true">
+            <path d="M12.5 2.2c.2 2.4-.9 4.2-2.2 5.7-.9 1-1.8 2.2-1.8 3.9 0 1.4.8 2.7 2 3.3-.6-.9-.7-2.2.1-3.2.4-.5.9-.9 1.4-1.3.1 1.4.7 2.5 1.7 3.4 1.2 1.1 1.8 2.3 1.8 3.7a4.5 4.5 0 0 1-.8 2.5A7.5 7.5 0 0 0 19.5 13c0-3.2-1.8-6.4-4.2-8.7-.9-.9-1.9-1.6-2.8-2.1z"/>
+          </svg>
+          <span id="headerStreakNum">0</span>
+        </span>
+        <button id="voiceSettingsBtn" type="button" class="icon-pill" title="Impostazioni voce guida" aria-label="Impostazioni voce guida">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+          <span id="headerVoiceLabel" class="btn-label-sm">Coach ON</span>
+        </button>
+        <button id="audioToggleBtn" type="button" class="icon-btn" title="Attiva/disattiva segnali sonori" aria-label="Audio timer">
+          <svg id="audioIconOn" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+          </svg>
+          <svg id="audioIconOff" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden muted">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button id="themeToggleBtn" type="button" class="icon-btn" title="Cambia tema chiaro/scuro" aria-label="Cambia tema">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== VIEW: SCHEDE ==================== -->
+    <section id="view-schede" class="view fade-in">
+      <!-- PWA Install Banner (shown only when installable or iOS Safari not standalone) -->
+      <div id="installBanner" class="install-banner hidden">
+        <div class="text-xs">
+          <strong class="font-semibold">Installa CorpoLibero Golf</strong>
+          <span id="installBannerText" class="muted"> · Usala offline come una vera app sullo smartphone.</span>
+        </div>
+        <div class="flex-row">
+          <button id="installAppBtn" type="button" class="btn btn-primary btn-sm">Installa app</button>
+          <button id="dismissInstallBtn" type="button" class="btn btn-outline btn-sm">Chiudi</button>
+        </div>
+      </div>
+
+      <!-- Hero -->
+      <div class="card">
+        <div class="hero-top">
+          <div>
+            <p id="greetingLabel" class="text-xs font-medium text-primary">Buongiorno · Zero attrezzi</p>
+            <h1 class="hero-title">Allena elasticità, potenza e stabilità per il golf</h1>
+            <p class="hero-desc">
+              35 esercizi specifici in 9 serie guidate con voce motivante, dimostrazioni animate 60fps e supporto per i tuoi video MP4 salvati offline.
+            </p>
+          </div>
+          <div class="hero-cta">
+            <button id="quickStartBtn" type="button" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+              <span id="quickStartLabel">Riscaldamento pre-giro (5 min)</span>
+            </button>
+            <span id="weeklyMiniStatus" class="text-xs muted tabular">0 di 4 sessioni questa settimana</span>
+          </div>
+        </div>
+
+        <div class="hero-bar">
+          <div class="flex-row">
+            <span class="text-xs muted">Ritmo:</span>
+            <div class="segmented" role="group" aria-label="Livello di ritmo">
+              <button data-intensity="dolce" type="button" class="seg-btn">Dolce</button>
+              <button data-intensity="equilibrato" type="button" class="seg-btn">Equilibrato</button>
+              <button data-intensity="intenso" type="button" class="seg-btn">Intenso</button>
+            </div>
+            <span id="intensityHint" class="text-xs muted tabular">35s / 15s</span>
+          </div>
+          <label class="checkbox-label">
+            <input id="lowImpactToggle" type="checkbox" />
+            <span>Solo in piedi (zero tappetino)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Multi-Goal Card -->
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="flex-between">
+          <div>
+            <div class="flex-row">
+              <h2 class="text-sm font-semibold">I tuoi obiettivi attivi</h2>
+              <span id="activeGoalsCount" class="badge badge-primary tabular">4 selezionati</span>
+            </div>
+            <p class="text-xs muted" style="margin-top:3px;">Scegli uno o più obiettivi: il piano bilancia automaticamente forza, elasticità e recupero.</p>
+          </div>
+          <div class="flex-row">
+            <button id="openGoalsModalBtn" type="button" class="btn btn-outline btn-sm">Personalizza</button>
+            <button id="togglePlanBtn" type="button" class="link-btn">Nascondi piano</button>
+          </div>
+        </div>
+
+        <div id="goalsSelector" class="flex-row" role="group" aria-label="Seleziona obiettivi golf"></div>
+
+        <div id="weeklyPlanSection" class="plan-section">
+          <div class="flex-between">
+            <div class="flex-row">
+              <p class="text-xs font-semibold">Piano consigliato questa settimana</p>
+              <select id="planDaysSelect" aria-label="Giorni a settimana" class="select select-inline">
+                <option value="2">2 gg/sett</option>
+                <option value="3">3 gg/sett</option>
+                <option value="4">4 gg/sett</option>
+                <option value="5">5 gg/sett</option>
+                <option value="6">6 gg/sett</option>
+                <option value="7">7 gg/sett</option>
+              </select>
+            </div>
+            <span id="weeklyPlanSummary" class="text-xs muted tabular"></span>
+          </div>
+          <div id="weeklyPlanGrid" class="plan-grid"></div>
+        </div>
+      </div>
+
+      <!-- Routine Filters -->
+      <div id="routineFilters" class="pill-strip" role="tablist" aria-label="Filtra schede">
+        <button data-filter="tutti" type="button" class="pill filter-pill active">Tutte</button>
+        <button data-filter="pregiro" type="button" class="pill filter-pill">Pre-giro (in piedi)</button>
+        <button data-filter="rotazione" type="button" class="pill filter-pill">Elasticità & Backswing</button>
+        <button data-filter="core" type="button" class="pill filter-pill">Potenza & Core</button>
+        <button data-filter="forza" type="button" class="pill filter-pill">Gambe & Equilibrio</button>
+        <button data-filter="prevenzione" type="button" class="pill filter-pill">Schiena & Recupero</button>
+        <button data-filter="personalizzate" type="button" class="pill filter-pill">Le mie</button>
+      </div>
+
+      <div id="routinesGrid" class="routines-grid"></div>
+
+      <div class="notice">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary" style="flex-shrink:0;margin-top:2px;" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <p>Nel golf qualità e fluidità battono la fretta: ruota con il torace, non con i lombari. Tutti i progressi, i video caricati localmente e le schede personalizzate restano sul tuo dispositivo.</p>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: ESERCIZI ==================== -->
+    <section id="view-esercizi" class="view hidden fade-in">
+      <div class="flex-between">
+        <div>
+          <h2 style="font-size:20px;font-weight:650;letter-spacing:-0.01em;">Libreria esercizi (35)</h2>
+          <p class="text-sm muted">Ogni esercizio mostra a cosa serve nello swing, la demo animata e lo spazio per il tuo video reale.</p>
+        </div>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="exerciseSearch" type="search" placeholder="Cerca (es. tronco, distanza, polsi)..." class="input search-input" />
+        </div>
+      </div>
+
+      <div id="exerciseCategoryFilters" class="pill-strip">
+        <button data-cat="tutti" type="button" class="pill cat-pill active">Tutti</button>
+        <button data-cat="rotazione" type="button" class="pill cat-pill">Rotazione & Torace</button>
+        <button data-cat="anche" type="button" class="pill cat-pill">Anche & Bacino</button>
+        <button data-cat="core" type="button" class="pill cat-pill">Core & Stabilità</button>
+        <button data-cat="forza" type="button" class="pill cat-pill">Gambe & Equilibrio</button>
+        <button data-cat="polsi" type="button" class="pill cat-pill">Spalle & Polsi</button>
+      </div>
+
+      <div id="exercisesGrid" class="exercises-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW: CREA ==================== -->
+    <section id="view-crea" class="view hidden fade-in">
+      <div>
+        <h2 style="font-size:20px;font-weight:650;letter-spacing:-0.01em;">Crea la tua scheda golf</h2>
+        <p class="text-sm muted">Componi una routine su misura salvata nel dispositivo e subito pronta con voce guida e timer.</p>
+      </div>
+
+      <div class="builder-grid">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="field">
+            <label for="builderName" class="field-label">Nome della scheda</label>
+            <input id="builderName" type="text" maxlength="40" placeholder="Es. Pausa attiva 8 min" class="input" />
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="builderWork" class="field-label">Lavoro (s)</label>
+              <input id="builderWork" type="number" min="15" max="120" step="5" value="35" class="input tabular" />
+            </div>
+            <div class="field">
+              <label for="builderRest" class="field-label">Riposo (s)</label>
+              <input id="builderRest" type="number" min="5" max="90" step="5" value="15" class="input tabular" />
+            </div>
+            <div class="field">
+              <label for="builderRounds" class="field-label">Giri</label>
+              <input id="builderRounds" type="number" min="1" max="5" step="1" value="2" class="input tabular" />
+            </div>
+          </div>
+          <div style="padding-top:10px;border-top:1px solid var(--divider);display:flex;flex-direction:column;gap:8px;">
+            <div class="flex-between text-xs">
+              <span class="font-medium">Esercizi scelti (<span id="builderCount" class="tabular">0</span>)</span>
+              <span id="builderDurationEst" class="muted tabular">Durata stimata: 0 min</span>
+            </div>
+            <div id="builderSelectedList" class="builder-list"></div>
+          </div>
+          <div class="flex-row">
+            <button id="saveCustomRoutineBtn" type="button" class="btn btn-primary" style="flex:1;" disabled>Salva scheda</button>
+            <button id="clearBuilderBtn" type="button" class="btn btn-outline">Svuota</button>
+          </div>
+          <p id="builderFeedback" class="text-xs hidden"></p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="flex-between">
+            <h3 class="text-sm font-semibold">Aggiungi esercizi</h3>
+            <select id="builderCatFilter" aria-label="Filtra categoria" class="select select-inline">
+              <option value="tutti">Tutte le aree golf</option>
+              <option value="rotazione">Rotazione & Torace</option>
+              <option value="anche">Anche & Bacino</option>
+              <option value="core">Core & Stabilità</option>
+              <option value="forza">Gambe & Equilibrio</option>
+              <option value="polsi">Spalle & Polsi</option>
+            </select>
+          </div>
+          <div id="builderPickerList" class="picker-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: PROGRESSI ==================== -->
+    <section id="view-progressi" class="view hidden fade-in">
+      <div class="flex-between">
+        <div>
+          <h2 style="font-size:20px;font-weight:650;letter-spacing:-0.01em;">I tuoi progressi</h2>
+          <p class="text-sm muted">Costanza sul tappetino = fluidità e sicurezza sul percorso.</p>
+        </div>
+        <div class="flex-row text-xs">
+          <label for="weeklyGoalSelect" class="muted">Obiettivo settimanale:</label>
+          <select id="weeklyGoalSelect" class="select select-inline">
+            <option value="2">2 sessioni</option>
+            <option value="3">3 sessioni</option>
+            <option value="4" selected>4 sessioni</option>
+            <option value="5">5 sessioni</option>
+            <option value="6">6 sessioni</option>
+            <option value="7">Ogni giorno</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card">
+          <p class="text-xs muted">Sessioni totali</p>
+          <p id="statTotalWorkouts" class="kpi-val tabular">0</p>
+        </div>
+        <div class="card">
+          <p class="text-xs muted">Minuti mossi</p>
+          <p id="statTotalMinutes" class="kpi-val tabular">0</p>
+        </div>
+        <div class="card">
+          <p class="text-xs muted">Serie attiva</p>
+          <p class="kpi-val tabular"><span id="statStreak">0</span> <span class="text-sm muted font-medium">gg</span></p>
+        </div>
+        <div class="card">
+          <p class="text-xs muted">Questa settimana</p>
+          <p class="kpi-val tabular"><span id="statWeeklyDone">0</span><span class="text-sm muted font-medium"> / <span id="statWeeklyGoal">4</span></span></p>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="flex-between">
+            <h3 class="text-sm font-semibold">Minuti negli ultimi 7 giorni</h3>
+            <span id="weekMinutesTotal" class="text-xs muted tabular">0 min totali</span>
+          </div>
+          <div id="weeklyChart" class="chart-wrap"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+          <div>
+            <h3 class="text-sm font-semibold">Hai giocato o fatto pratica?</h3>
+            <p class="text-xs muted" style="margin-top:4px;">Registra 9/18 buche, campo pratica o stretching libero.</p>
+          </div>
+          <form id="manualLogForm" style="display:flex;flex-direction:column;gap:8px;">
+            <input id="manualLogName" type="text" placeholder="Es. Campo pratica / 9 buche" maxlength="40" class="input" required />
+            <div style="display:flex;gap:8px;">
+              <input id="manualLogMins" type="number" min="1" max="360" value="45" class="input tabular" style="width:92px;" required />
+              <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Aggiungi min</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="flex-between">
+          <h3 class="text-sm font-semibold">Copertura obiettivi (ultimi 14 giorni)</h3>
+          <span class="text-xs muted">Equilibrio tra le aree scelte</span>
+        </div>
+        <div id="goalCoverageList" class="goals-coverage"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="flex-between">
+          <h3 class="text-sm font-semibold">Attività recenti</h3>
+          <button id="resetProgressBtn" type="button" class="text-xs muted">Azzera storico</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="mobile-nav" aria-label="Navigazione mobile">
+    <button data-nav="schede" type="button" class="mnav-btn active">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V4"></path><path d="M7 4l11 4-11 4"></path></svg>
+      <span>Schede</span>
+    </button>
+    <button data-nav="esercizi" type="button" class="mnav-btn">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="2.2"></circle><path d="M5 10.5l7 1.5 7-1.5"></path><path d="M12 12v4l-3 5M12 16l3 5"></path></svg>
+      <span>Esercizi</span>
+    </button>
+    <button data-nav="crea" type="button" class="mnav-btn">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+      <span>Crea</span>
+    </button>
+    <button data-nav="progressi" type="button" class="mnav-btn">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="5" y2="12"></line><line x1="12" y1="19" x2="12" y2="6"></line><line x1="19" y1="19" x2="19" y2="10"></line></svg>
+      <span>Progressi</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: ROUTINE PREVIEW -->
+  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="modal-sheet fade-in">
+      <div class="modal-head">
+        <div>
+          <div class="flex-row" style="margin-bottom:4px;">
+            <span id="previewBadge" class="badge"></span>
+            <span id="previewLevel" class="text-xs muted"></span>
+          </div>
+          <h3 id="previewTitle" style="font-size:18px;font-weight:650;"></h3>
+          <p id="previewDesc" class="text-xs muted" style="margin-top:4px;"></p>
+        </div>
+        <button id="closePreviewBtn" type="button" class="icon-btn" aria-label="Chiudi">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div style="padding:10px 18px;border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--bg) 55%,var(--card));display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div class="flex-row text-xs">
+          <span class="muted">Giri:</span>
+          <button id="previewRoundsDec" type="button" class="btn btn-outline btn-sm" style="padding:3px 10px;">−</button>
+          <strong id="previewRoundsVal" class="tabular">1</strong>
+          <button id="previewRoundsInc" type="button" class="btn btn-outline btn-sm" style="padding:3px 10px;">+</button>
+        </div>
+        <span id="previewMetaSummary" class="text-xs muted tabular"></span>
+      </div>
+      <div id="previewExerciseList" class="modal-body" style="gap:8px;"></div>
+      <div class="modal-foot">
+        <button id="deleteCustomRoutineBtn" type="button" class="btn btn-danger btn-sm hidden">Elimina</button>
+        <button id="startFromPreviewBtn" type="button" class="btn btn-primary" style="flex:1;">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <span>Avvia allenamento</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXERCISE DETAIL & VIDEO UPLOAD (PERSISTED IN INDEXEDDB) -->
+  <div id="exDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exDetailTitle">
+    <div class="modal-sheet narrow fade-in">
+      <div class="modal-head">
+        <div>
+          <span id="exDetailCat" class="text-xs font-medium text-primary"></span>
+          <h3 id="exDetailTitle" style="font-size:18px;font-weight:650;margin-top:2px;"></h3>
+          <p id="exDetailTarget" class="text-xs muted" style="margin-top:2px;"></p>
+        </div>
+        <button id="closeExDetailBtn" type="button" class="icon-btn" aria-label="Chiudi">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="demo-frame">
+          <div class="demo-stage">
+            <canvas id="exDetailCanvas" width="480" height="300"></canvas>
+            <video id="exDetailVideo" class="hidden" loop muted playsinline controls></video>
+            <iframe id="exDetailIframe" class="hidden" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Video dimostrativo esercizio"></iframe>
+          </div>
+          <div class="demo-controls">
+            <div class="flex-row">
+              <label for="detailVideoUpload" class="btn btn-outline btn-sm" style="cursor:pointer;">Carica MP4 (salvato offline)</label>
+              <input id="detailVideoUpload" type="file" accept="video/*" class="hidden" />
+              <button id="detailVideoRemoveBtn" type="button" class="text-xs text-error font-medium hidden">Rimuovi</button>
+            </div>
+            <a id="detailYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Tutorial YouTube ↗</a>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="detailVideoUrlInput" class="field-label">Oppure incolla link YouTube / MP4 diretto</label>
+          <div style="display:flex;gap:6px;">
+            <input id="detailVideoUrlInput" type="url" placeholder="https://youtu.be/... o link .mp4" class="input" />
+            <button id="detailVideoUrlSaveBtn" type="button" class="btn btn-outline btn-sm">Salva</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="field-label">Esecuzione</p>
+          <p id="exDetailCue" class="text-sm" style="margin-top:3px;"></p>
+        </div>
+        <div style="background:var(--primary-soft);border:1px solid color-mix(in srgb,var(--primary) 24%,transparent);border-radius:12px;padding:10px 12px;">
+          <p class="text-xs font-semibold text-primary">Perché aiuta nel golf</p>
+          <p id="exDetailGolf" class="text-xs" style="margin-top:3px;"></p>
+        </div>
+        <div class="grid-2" style="padding-top:8px;border-top:1px solid var(--divider);">
+          <div><p class="field-label">Respirazione</p><p id="exDetailBreath" class="text-xs" style="margin-top:2px;"></p></div>
+          <div><p class="field-label">Variante facile</p><p id="exDetailEasy" class="text-xs" style="margin-top:2px;"></p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERSONALIZZA OBIETTIVI (ONBOARDING) -->
+  <div id="goalsModal" class="modal-backdrop high hidden" role="dialog" aria-modal="true" aria-labelledby="goalsModalTitle">
+    <div class="modal-sheet fade-in">
+      <div class="modal-head">
+        <div>
+          <p class="text-xs font-medium text-primary">Piano su misura</p>
+          <h3 id="goalsModalTitle" style="font-size:18px;font-weight:650;margin-top:2px;">Scegli i tuoi obiettivi per il golf</h3>
+          <p class="text-xs muted" style="margin-top:3px;">Selezionane uno o più: l'app bilancia automaticamente le sessioni settimanali.</p>
+        </div>
+        <button id="closeGoalsModalBtn" type="button" class="icon-btn" aria-label="Chiudi">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="flex-between text-xs">
+          <span class="font-semibold">Obiettivi attivi</span>
+          <button id="selectAllGoalsBtn" type="button" class="link-btn">Seleziona tutti</button>
+        </div>
+        <div id="modalGoalsGrid" class="modal-goals-grid"></div>
+        <div class="grid-2" style="padding-top:10px;border-top:1px solid var(--divider);">
+          <div class="field">
+            <label for="modalDaysSelect" class="field-label">Giorni a settimana</label>
+            <select id="modalDaysSelect" class="select">
+              <option value="2">2 giorni / settimana</option>
+              <option value="3">3 giorni / settimana</option>
+              <option value="4">4 giorni / settimana</option>
+              <option value="5">5 giorni / settimana</option>
+              <option value="6">6 giorni / settimana</option>
+              <option value="7">Ogni giorno (7)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="modalIntensitySelect" class="field-label">Ritmo delle sessioni</label>
+            <select id="modalIntensitySelect" class="select">
+              <option value="dolce">Dolce (25s / 20s)</option>
+              <option value="equilibrato">Equilibrato (35s / 15s)</option>
+              <option value="intenso">Intenso (45s / 15s)</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-label" style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--divider);">
+          <input id="modalStandingCheck" type="checkbox" />
+          <span><strong class="font-medium">Solo esercizi in piedi (zero tappetino)</strong><span class="block muted" style="margin-top:2px;">Filtra schede e piano sui movimenti senza sdraiarsi.</span></span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <span id="modalGoalsHint" class="text-xs muted tabular"></span>
+        <button id="saveGoalsModalBtn" type="button" class="btn btn-primary">Crea il mio piano</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VOCE GUIDA COACH -->
+  <div id="voiceModal" class="modal-backdrop high hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModalTitle">
+    <div class="modal-sheet narrow fade-in">
+      <div class="modal-head">
+        <div>
+          <p class="text-xs font-medium text-primary">Assistente vocale</p>
+          <h3 id="voiceModalTitle" style="font-size:18px;font-weight:650;margin-top:2px;">Voce guida e motivante</h3>
+          <p class="text-xs muted" style="margin-top:2px;">Annuncia esercizi, cambi lato, recupero e frasi di spinta.</p>
+        </div>
+        <button id="closeVoiceModalBtn" type="button" class="icon-btn" aria-label="Chiudi">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="flex-between" style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--divider);cursor:pointer;">
+          <span class="text-sm font-medium">Attiva voce coach</span>
+          <input id="voiceEnabledCheck" type="checkbox" />
+        </label>
+        <p id="voiceSupportStatus" class="text-xs muted"></p>
+        <div class="field">
+          <label for="voiceSelect" class="field-label">Voce italiana del dispositivo</label>
+          <select id="voiceSelect" class="select"></select>
+        </div>
+        <div class="field">
+          <label for="voiceStyleSelect" class="field-label">Stile del coach</label>
+          <select id="voiceStyleSelect" class="select">
+            <option value="motivante">Motivante (spinta, metà tempo, 3-2-1)</option>
+            <option value="calmo">Calmo e tecnico (focus postura e respiro)</option>
+            <option value="essenziale">Essenziale (solo nome esercizio e stop)</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="flex-between text-xs">
+            <label for="voiceRateRange" class="field-label">Velocità voce</label>
+            <span id="voiceRateVal" class="tabular font-medium">1.00×</span>
+          </div>
+          <input id="voiceRateRange" type="range" min="0.85" max="1.2" step="0.05" value="1.0" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="testVoiceBtn" type="button" class="btn btn-outline" style="flex:1;">Ascolta prova</button>
+        <button id="doneVoiceBtn" type="button" class="btn btn-primary" style="flex:1;">Fatto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN WORKOUT PLAYER -->
+  <div id="workoutPlayer" class="player hidden">
+    <div class="player-head">
+      <button id="exitPlayerBtn" type="button" class="flex-row text-xs muted font-medium">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        <span>Esci</span>
+      </button>
+      <div style="text-align:center;min-width:0;">
+        <p id="playerRoutineTitle" class="text-xs font-semibold truncate"></p>
+        <p id="playerStepProgress" class="text-xs muted tabular"></p>
+      </div>
+      <div class="header-actions">
+        <button id="playerVoiceBtn" type="button" class="icon-pill" aria-label="Voce guida">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+          <span id="playerVoiceLabel" class="btn-label-sm">Voce ON</span>
+        </button>
+        <button id="playerAudioBtn" type="button" class="icon-btn" aria-label="Audio timer">
+          <svg id="pAudioOn" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+          <svg id="pAudioOff" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden muted"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="player-progress"><div id="playerOverallBar" class="player-progress-fill"></div></div>
+
+    <div id="playerActiveBody" class="player-body">
+      <span id="playerPhasePill" class="badge badge-primary" style="text-transform:uppercase;letter-spacing:0.05em;padding:5px 14px;">Preparati</span>
+      <div style="text-align:center;max-width:600px;">
+        <h2 id="playerExName" style="font-size:26px;font-weight:650;letter-spacing:-0.02em;line-height:1.2;"></h2>
+        <p id="playerExTarget" class="text-xs muted" style="margin-top:4px;"></p>
+      </div>
+
+      <div class="player-grid">
+        <div class="demo-frame">
+          <div class="demo-stage">
+            <canvas id="playerDemoCanvas" width="640" height="400"></canvas>
+            <video id="playerCustomVideo" class="hidden" loop muted playsinline controls></video>
+            <iframe id="playerCustomIframe" class="hidden" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Video esercizio"></iframe>
+            <span id="demoPhaseBadge" class="demo-chip demo-chip-left">Dimostrazione</span>
+            <span id="demoModeBadge" class="demo-chip demo-chip-right">LIVE LOOP</span>
+          </div>
+          <div class="demo-controls">
+            <div class="flex-row">
+              <button id="demoSpeedBtn" type="button" class="btn btn-outline btn-sm tabular" style="padding:4px 9px;">1×</button>
+              <button id="demoVideoPlayBtn" type="button" class="btn btn-outline btn-sm" style="padding:4px 9px;">Ferma demo</button>
+            </div>
+            <div class="flex-row">
+              <label for="playerVideoUpload" class="btn btn-outline btn-sm" style="padding:4px 9px;cursor:pointer;">Usa tuo MP4</label>
+              <input id="playerVideoUpload" type="file" accept="video/*" class="hidden" />
+              <a id="playerYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Video YouTube ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <div class="timer-wrap">
+            <svg viewBox="0 0 120 120" width="158" height="158" style="transform:rotate(-90deg);" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="var(--divider)" stroke-width="8"></circle>
+              <circle id="playerTimerArc" class="timer-ring" cx="60" cy="60" r="52" fill="none" stroke="var(--primary)" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="timer-center">
+              <span id="playerTimeNum" class="timer-num tabular">5</span>
+              <span class="text-xs muted">secondi</span>
+            </div>
+          </div>
+          <p id="coachLiveCaption" class="coach-caption"></p>
+          <button id="addRestBtn" type="button" class="btn btn-outline btn-sm hidden">+15s di recupero</button>
+        </div>
+      </div>
+
+      <div class="card" style="width:100%;max-width:780px;display:flex;flex-direction:column;gap:8px;">
+        <p id="playerExCue" class="text-sm"></p>
+        <p id="playerExGolf" class="text-xs text-primary font-medium"></p>
+        <div class="flex-between text-xs muted" style="padding-top:8px;border-top:1px solid var(--divider);">
+          <span id="playerExBreath"></span>
+          <span id="playerExEasy"></span>
+        </div>
+      </div>
+      <p id="playerNextUp" class="text-xs muted"></p>
+    </div>
+
+    <div id="playerCompleteBody" class="complete-wrap hidden fade-in">
+      <div class="complete-icon">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </div>
+      <div>
+        <h2 style="font-size:24px;font-weight:650;">Ottima sessione!</h2>
+        <p id="completeSummaryText" class="text-sm muted" style="margin-top:6px;"></p>
+      </div>
+      <div class="grid-2" style="width:100%;">
+        <div class="card"><p class="text-xs muted">Durata</p><p id="completeDuration" class="kpi-val tabular" style="font-size:20px;"></p></div>
+        <div class="card"><p class="text-xs muted">Serie attiva</p><p id="completeStreak" class="kpi-val tabular" style="font-size:20px;"></p></div>
+      </div>
+      <div style="width:100%;display:flex;flex-direction:column;gap:8px;">
+        <p class="text-xs muted">Come ti senti dopo?</p>
+        <div class="grid-3">
+          <button data-effort="Sciolto" type="button" class="effort-btn">Sciolto</button>
+          <button data-effort="Ottimo" type="button" class="effort-btn active">Ottimo</button>
+          <button data-effort="Intenso" type="button" class="effort-btn">Intenso</button>
+        </div>
+      </div>
+      <button id="finishSaveBtn" type="button" class="btn btn-primary" style="width:100%;padding:12px;">Salva e vedi progressi</button>
+    </div>
+
+    <div id="playerControlsBar" class="player-controls">
+      <button id="prevStepBtn" type="button" class="ctrl-circle" title="Precedente (←)" aria-label="Esercizio precedente">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+      </button>
+      <button id="playPauseBtn" type="button" class="ctrl-play" title="Pausa / Riprendi (Spazio)" aria-label="Pausa o riprendi">
+        <svg id="pauseIcon" viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
+        <svg id="playIcon" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" class="hidden" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+      </button>
+      <button id="nextStepBtn" type="button" class="ctrl-circle" title="Successivo (→)" aria-label="Salta al prossimo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+{
+  "name": "CorpoLibero Golf — Allenamento a casa",
+  "short_name": "CorpoLibero Golf",
+  "description": "App PWA per il benessere e la preparazione atletica del golfista a casa senza attrezzi: elasticità del tronco, distanza, stabilità, voce guida e dimostrazioni video.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6f3",
+  "theme_color": "#1f6f54",
+  "categories": ["fitness", "health", "sports"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Riscaldamento Pre-Giro",
+      "short_name": "Pre-Giro",
+      "description": "Avvia subito la routine in piedi prima del tee della 1",
+      "url": "./index.html?start=golf_pregiro",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Elasticità Tronco",
+      "short_name": "Tronco",
+      "description": "Avvia la serie per ampliare backswing ed elasticità",
+      "url": "./index.html?start=golf_elasticita_tronco",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
