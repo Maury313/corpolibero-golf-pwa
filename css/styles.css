@@ -735,6 +735,8 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary)
 }
 .player-progress { height: 4px; width: 100%; background: var(--card-soft); flex-shrink: 0; }
 .player-progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 280ms ease; }
+.progress-track { width: 100%; height: 7px; border-radius: var(--radius-full); background: var(--card-soft); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: var(--radius-full); background: var(--primary); width: 0%; transition: width 280ms ease; }
 .player-body {
   flex: 1;
   overflow-y: auto;
