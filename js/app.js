@@ -6,6 +6,7 @@ import {
   GOLF_GOALS,
   GOAL_MAP,
   DEFAULT_ROUTINES,
+  PROGRESSION_LEVELS,
   INTENSITY_PRESETS,
   getYoutubeTutorialUrl,
   parseEmbedVideoUrl
@@ -42,6 +43,9 @@ function loadState() {
       const needsV4Upgrade = !p.v4Migrated;
       const needsV6Upgrade = !p.v6Migrated;
       const needsV8Upgrade = !p.v8Migrated;
+      const needsV11Upgrade = !p.v11Migrated;
+      const hist = Array.isArray(p.history) ? p.history : [];
+      const earliestTs = hist.length > 0 ? Math.min(...hist.map(h => Number(h.ts) || Date.now())) : Date.now();
       return {
         theme: p.theme || 'auto',
         intensity: p.intensity || 'equilibrato',
@@ -60,11 +64,17 @@ function loadState() {
         v4Migrated: true,
         v6Migrated: true,
         v8Migrated: true,
-        autoCooldown: needsV8Upgrade ? true : (p.autoCooldown !== undefined ? Boolean(p.autoCooldown) : true),
+        v11Migrated: true,
+        autoWarmup: needsV11Upgrade ? true : (p.autoWarmup !== undefined ? Boolean(p.autoWarmup) : true),
+        autoCooldown: needsV8Upgrade || needsV11Upgrade ? true : (p.autoCooldown !== undefined ? Boolean(p.autoCooldown) : true),
+        progMode: p.progMode === 'manual' ? 'manual' : 'auto',
+        programStartTs: Number(p.programStartTs) || earliestTs,
+        manualLevel: Math.max(1, Math.min(4, Number(p.manualLevel) || 1)),
+        manualWeek: Math.max(1, Math.min(4, Number(p.manualWeek) || 1)),
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
-        history: Array.isArray(p.history) ? p.history : []
+        history: hist
       };
     }
   } catch { /* ignore */ }
@@ -86,7 +96,13 @@ function loadState() {
     v4Migrated: true,
     v6Migrated: true,
     v8Migrated: true,
+    v11Migrated: true,
+    autoWarmup: true,
     autoCooldown: true,
+    progMode: 'auto',
+    programStartTs: Date.now(),
+    manualLevel: 1,
+    manualWeek: 1,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -220,22 +236,99 @@ function registerServiceWorker() {
 const getAllRoutines = () => [...DEFAULT_ROUTINES, ...state.customRoutines];
 const resolveExercise = id => EX_MAP[id] || null;
 
-function getRoutineTiming(r) {
+const getWarmupRoutine = () => DEFAULT_ROUTINES.find(r => r.id === 'golf_warmup_daily') || null;
+const getCooldownRoutine = () => DEFAULT_ROUTINES.find(r => r.id === 'golf_stretching_finale') || null;
+const supportsAutoWarmup = (r) => Boolean(r && !r.skipWarmup && !r.isWarmup && !r.isCooldown);
+const supportsAutoCooldown = (r) => Boolean(r && !r.isCooldown && r.id !== 'golf_stretching_finale');
+
+function getCurrentProgression() {
+  const mode = state.progMode === 'manual' ? 'manual' : 'auto';
+  let levelIdx = 0;
+  let weekIdx = 0;
+  let daysToNextLevel = 28;
+  let elapsedDays = 0;
+
+  if (mode === 'manual') {
+    levelIdx = Math.max(0, Math.min(PROGRESSION_LEVELS.length - 1, (Number(state.manualLevel) || 1) - 1));
+    weekIdx = Math.max(0, Math.min(3, (Number(state.manualWeek) || 1) - 1));
+    daysToNextLevel = levelIdx < PROGRESSION_LEVELS.length - 1 ? (4 - weekIdx) * 7 : 0;
+  } else {
+    const startTs = Number(state.programStartTs) || Date.now();
+    elapsedDays = Math.max(0, Math.floor((Date.now() - startTs) / 86400000));
+    const totalWeeks = Math.floor(elapsedDays / 7);
+    levelIdx = Math.min(PROGRESSION_LEVELS.length - 1, Math.floor(totalWeeks / 4));
+    weekIdx = (levelIdx === PROGRESSION_LEVELS.length - 1 && totalWeeks >= 16) ? 3 : (totalWeeks % 4);
+    const daysInCycle = elapsedDays % 28;
+    daysToNextLevel = levelIdx < PROGRESSION_LEVELS.length - 1 ? (28 - daysInCycle) : 0;
+  }
+
+  const lvl = PROGRESSION_LEVELS[levelIdx];
+  const wk = lvl.weeks[weekIdx];
   const preset = INTENSITY_PRESETS[state.intensity] || INTENSITY_PRESETS.equilibrato;
+  const work = Math.max(30, Math.min(80, wk.work + (preset.deltaWork || 0)));
+  const rest = Math.max(10, Math.min(25, wk.rest + (preset.deltaRest || 0)));
+  const progressPct = Math.round(((weekIdx + 1) / 4) * 100);
+
   return {
-    work: r.workOverride || preset.work,
-    rest: r.restOverride !== undefined ? r.restOverride : preset.rest,
-    rounds: r.defaultRounds || 1
+    mode,
+    level: lvl.level,
+    levelName: lvl.name,
+    levelDesc: lvl.desc,
+    week: wk.week,
+    weekLabel: wk.label,
+    work,
+    rest,
+    bonusRounds: lvl.bonusRounds || 0,
+    daysToNextLevel,
+    progressPct,
+    isMaxLevel: levelIdx === PROGRESSION_LEVELS.length - 1
   };
 }
 
-function estimateRoutineMinutes(r, roundsOverride) {
+function getRoutineTiming(r) {
+  const prog = getCurrentProgression();
+  if (r.isWarmup) {
+    return { work: r.workOverride || 30, rest: r.restOverride || 10, rounds: 1 };
+  }
+  if (r.isCooldown) {
+    // Gentle progression for stretching (30s -> 35s -> 40s)
+    const stWork = Math.min(40, 30 + (prog.level >= 3 ? 10 : prog.level === 2 ? 5 : 0));
+    return { work: stWork, rest: r.restOverride || 10, rounds: 1 };
+  }
+  if (r.workOverride) {
+    const gentleBonus = (prog.week - 1) * 5;
+    return {
+      work: r.workOverride + gentleBonus,
+      rest: r.restOverride !== undefined ? r.restOverride : prog.rest,
+      rounds: r.defaultRounds || 1
+    };
+  }
+  return {
+    work: prog.work,
+    rest: r.restOverride !== undefined ? r.restOverride : prog.rest,
+    rounds: (r.defaultRounds || 1) + prog.bonusRounds
+  };
+}
+
+function estimateRoutineMinutes(r, roundsOverride, includeExtras = false) {
+  if (!r) return 0;
   const t = getRoutineTiming(r);
   const rounds = roundsOverride || t.rounds;
   const steps = r.exercises.length * rounds;
   const prepDur = state.voiceEnabled ? 15 : 5;
-  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 16) : t.rest) : 0;
-  return Math.max(1, Math.round((prepDur + steps * t.work + Math.max(0, steps - 1) * restDur) / 60));
+  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
+  let totalSec = prepDur + steps * t.work + Math.max(0, steps - 1) * restDur;
+  if (includeExtras) {
+    if (state.autoWarmup && supportsAutoWarmup(r)) {
+      const wr = getWarmupRoutine();
+      if (wr) totalSec += estimateRoutineMinutes(wr, 1, false) * 60;
+    }
+    if (state.autoCooldown && supportsAutoCooldown(r)) {
+      const cr = getCooldownRoutine();
+      if (cr) totalSec += estimateRoutineMinutes(cr, 1, false) * 60;
+    }
+  }
+  return Math.max(1, Math.round(totalSec / 60));
 }
 
 function dateKey(d = new Date()) {
@@ -373,7 +466,7 @@ function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
     if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
     canvasEl.classList.remove('hidden');
     const gl = isWebGLAvailable();
-    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D · v10' : '2D · v10';
+    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D · v11' : '2D · v11';
     setCredit(gl ? 'Modello 3D interattivo: trascina per ruotare 360° o usa i tasti 3/4, Fronte e Lato.' : (navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : ''));
   }
   updateVideoModeButtons();
@@ -480,7 +573,7 @@ function renderGoalsAndPlan() {
     if (h.routineId) doneCounts[h.routineId] = (doneCounts[h.routineId] || 0) + 1;
   });
   const assigned = {};
-  const totalMins = plan.reduce((s, slot) => s + estimateRoutineMinutes(slot.routine), 0);
+  const totalMins = plan.reduce((s, slot) => s + estimateRoutineMinutes(slot.routine, null, true), 0);
   document.getElementById('weeklyPlanSummary').textContent = `${plan.length} giorni · ~${totalMins} min/settimana`;
 
   const grid = document.getElementById('weeklyPlanGrid');
@@ -488,7 +581,7 @@ function renderGoalsAndPlan() {
     const rid = slot.routine.id;
     assigned[rid] = (assigned[rid] || 0) + 1;
     const isDone = (doneCounts[rid] || 0) >= assigned[rid];
-    const mins = estimateRoutineMinutes(slot.routine);
+    const mins = estimateRoutineMinutes(slot.routine, null, true);
     const tags = slot.hitGoals.map(id => GOAL_MAP[id]?.short).filter(Boolean).slice(0, 2).join(' · ');
     return `
       <div class="plan-card ${isDone ? 'done' : ''}">
@@ -514,11 +607,45 @@ function renderGoalsAndPlan() {
   });
 }
 
+function renderProgressionCard() {
+  const prog = getCurrentProgression();
+  const lvlBadge = document.getElementById('progLevelBadge');
+  const wkBadge = document.getElementById('progWeekBadge');
+  const descEl = document.getElementById('progDesc');
+  const statsEl = document.getElementById('progStatsLabel');
+  const nextEl = document.getElementById('progNextLabel');
+  const barEl = document.getElementById('progBarFill');
+  const modeSel = document.getElementById('progModeSelect');
+  const lvlSel = document.getElementById('progLevelSelect');
+  const wkSel = document.getElementById('progWeekSelect');
+  if (!lvlBadge) return;
+
+  lvlBadge.textContent = `Livello ${prog.level} · ${prog.levelName}`;
+  wkBadge.textContent = `Settimana ${prog.week}/4`;
+  descEl.textContent = `${prog.weekLabel} — ${prog.levelDesc}`;
+  statsEl.textContent = `${prog.work}s lavoro · ${prog.rest}s rec.${prog.bonusRounds > 0 ? ` · +${prog.bonusRounds} ${prog.bonusRounds === 1 ? 'giro' : 'giri'}` : ''}`;
+  nextEl.textContent = prog.isMaxLevel
+    ? 'Livello massimo attivo!'
+    : (prog.mode === 'manual' ? 'Avanzamento manuale' : `Livello ${prog.level + 1} tra ${prog.daysToNextLevel} ${prog.daysToNextLevel === 1 ? 'giorno' : 'giorni'}`);
+  barEl.style.width = `${prog.progressPct}%`;
+  if (modeSel) modeSel.value = prog.mode;
+  if (lvlSel) {
+    lvlSel.value = String(prog.level);
+    lvlSel.classList.toggle('hidden', prog.mode !== 'manual');
+  }
+  if (wkSel) {
+    wkSel.value = String(prog.week);
+    wkSel.classList.toggle('hidden', prog.mode !== 'manual');
+  }
+}
+
 function renderIntensityBar() {
+  const prog = getCurrentProgression();
   document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.intensity === state.intensity));
-  document.getElementById('intensityHint').textContent = INTENSITY_PRESETS[state.intensity].label;
+  document.getElementById('intensityHint').textContent = `${prog.work}s / ${prog.rest}s`;
   document.getElementById('lowImpactToggle').checked = state.lowImpact;
-  document.getElementById('quickStartLabel').textContent = `Riscaldamento pre-giro (${estimateRoutineMinutes(DEFAULT_ROUTINES[0])} min)`;
+  document.getElementById('quickStartLabel').textContent = `Pre-giro rapido (${estimateRoutineMinutes(DEFAULT_ROUTINES[0], 1, true)} min)`;
+  renderProgressionCard();
 }
 
 function renderRoutines() {
@@ -550,11 +677,13 @@ function renderRoutines() {
     return;
   }
 
+  const prog = getCurrentProgression();
   grid.innerHTML = filtered.map(r => {
-    const mins = estimateRoutineMinutes(r);
+    const mins = estimateRoutineMinutes(r, null, true);
     const t = getRoutineTiming(r);
     const matched = matchCount(r);
     const firstSvg = (resolveExercise(r.exercises[0]) || {}).svgType || 'twist';
+    const phasesLabel = (!r.isWarmup && !r.isCooldown && supportsAutoWarmup(r) && state.autoWarmup && state.autoCooldown) ? ' · Risc.+Stretch' : '';
     return `
       <article class="routine-card" data-routine-id="${r.id}">
         <div>
@@ -562,6 +691,7 @@ function renderRoutines() {
             <div style="min-width:0;">
               <div class="flex-row" style="gap:6px;">
                 <span class="badge">${r.isCustom ? 'Personalizzata' : r.tag}</span>
+                ${!r.isWarmup && !r.isCooldown ? `<span class="badge tabular">Liv. ${prog.level}</span>` : ''}
                 ${matched > 0 ? `<span class="badge badge-primary tabular">${matched} ${matched === 1 ? 'obiettivo' : 'obiettivi'}</span>` : ''}
               </div>
               <h3 class="routine-title">${escapeHtml(r.title)}</h3>
@@ -574,7 +704,7 @@ function renderRoutines() {
           <div class="meta-row tabular">
             <span>${mins} min</span><span>·</span>
             <span>${r.exercises.length} es.</span><span>·</span>
-            <span>${t.rounds} ${t.rounds === 1 ? 'giro' : 'giri'}</span>
+            <span>${t.rounds} ${t.rounds === 1 ? 'giro' : 'giri'}${phasesLabel}</span>
           </div>
           <button type="button" data-start-id="${r.id}" class="btn btn-primary btn-sm">Inizia</button>
         </div>
@@ -602,29 +732,33 @@ function openPreviewModal(routine) {
   document.getElementById('previewModal').classList.remove('hidden');
 }
 
-const getCooldownRoutine = () => DEFAULT_ROUTINES.find(r => r.id === 'golf_stretching_finale') || null;
-const supportsAutoCooldown = (r) => Boolean(r && r.id !== 'golf_stretching_finale');
-
 function renderPreviewContent() {
   if (!previewRoutine) return;
   const r = previewRoutine;
   const t = getRoutineTiming(r);
+  const prog = getCurrentProgression();
+  const wuRow = document.getElementById('previewWarmupRow');
+  const wuCheck = document.getElementById('previewWarmupCheck');
   const cdRow = document.getElementById('previewCooldownRow');
   const cdCheck = document.getElementById('previewCooldownCheck');
+  const canWu = supportsAutoWarmup(r);
   const canCd = supportsAutoCooldown(r);
+  if (wuRow) wuRow.classList.toggle('hidden', !canWu);
+  if (wuCheck) wuCheck.checked = canWu && Boolean(state.autoWarmup);
   if (cdRow) cdRow.classList.toggle('hidden', !canCd);
   if (cdCheck) cdCheck.checked = canCd && Boolean(state.autoCooldown);
+  const wuRoutine = canWu && state.autoWarmup ? getWarmupRoutine() : null;
   const cdRoutine = canCd && state.autoCooldown ? getCooldownRoutine() : null;
-  const baseMins = estimateRoutineMinutes(r, previewRounds);
-  const totalMins = cdRoutine ? baseMins + estimateRoutineMinutes(cdRoutine, 1) : baseMins;
+  const baseMins = estimateRoutineMinutes(r, previewRounds, false);
+  const totalMins = baseMins + (wuRoutine ? estimateRoutineMinutes(wuRoutine, 1, false) : 0) + (cdRoutine ? estimateRoutineMinutes(cdRoutine, 1, false) : 0);
 
   document.getElementById('previewBadge').textContent = r.isCustom ? 'Personalizzata' : r.tag;
-  document.getElementById('previewLevel').textContent = r.level;
+  document.getElementById('previewLevel').textContent = `Liv. ${prog.level} · Sett. ${prog.week}/4`;
   document.getElementById('previewTitle').textContent = r.title;
   document.getElementById('previewDesc').textContent = r.description;
   document.getElementById('previewRoundsVal').textContent = previewRounds;
   const effectiveRest = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
-  document.getElementById('previewMetaSummary').textContent = `${totalMins} min · ${t.work}s / ${effectiveRest}s`;
+  document.getElementById('previewMetaSummary').textContent = `${totalMins} min tot. · ${t.work}s / ${effectiveRest}s`;
   document.getElementById('deleteCustomRoutineBtn').classList.toggle('hidden', !r.isCustom);
 
   document.getElementById('previewExerciseList').innerHTML = r.exercises.map((id, i) => {
@@ -865,13 +999,40 @@ function renderProgress() {
 /* =====================================================================
    WORKOUT PLAYER
    ===================================================================== */
-function buildWorkoutSteps(routine, rounds, includeCooldown = false) {
+function buildWorkoutSteps(routine, rounds, includeCooldown = false, includeWarmup = false) {
   const t = getRoutineTiming(routine);
-  const firstEx = resolveExercise(routine.exercises[0]);
-  const prepDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstEx, 15) : 5;
-  const steps = [{ phase: 'prepare', duration: prepDur, exercise: firstEx, label: 'Preparati' }];
+  const wuRoutine = includeWarmup && supportsAutoWarmup(routine) ? getWarmupRoutine() : null;
   const cdRoutine = includeCooldown && supportsAutoCooldown(routine) ? getCooldownRoutine() : null;
+  const firstEx = wuRoutine && wuRoutine.exercises.length
+    ? resolveExercise(wuRoutine.exercises[0])
+    : resolveExercise(routine.exercises[0]);
+  const prepDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstEx, 15) : 5;
+  const steps = [{ phase: 'prepare', duration: prepDur, exercise: firstEx, label: wuRoutine ? 'Preparati · Riscaldamento' : 'Preparati' }];
 
+  // Phase 1: Active Warmup (~3-4 min)
+  if (wuRoutine && wuRoutine.exercises.length) {
+    const wuT = getRoutineTiming(wuRoutine);
+    wuRoutine.exercises.forEach((id, i) => {
+      const ex = resolveExercise(id);
+      if (!ex) return;
+      steps.push({ phase: 'work', duration: wuT.work, exercise: ex, label: `Riscaldamento · ${i + 1}/${wuRoutine.exercises.length}` });
+      const lastWu = i === wuRoutine.exercises.length - 1;
+      if (!lastWu && wuT.rest > 0) {
+        const nextEx = resolveExercise(wuRoutine.exercises[i + 1]);
+        if (nextEx) {
+          const restDur = state.voiceEnabled ? coach.getRecommendedPrepSec(nextEx, Math.max(wuT.rest, 15)) : wuT.rest;
+          steps.push({ phase: 'rest', duration: restDur, exercise: nextEx, label: 'Riscaldamento' });
+        }
+      }
+    });
+    const firstMain = resolveExercise(routine.exercises[0]);
+    if (firstMain) {
+      const transDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstMain, 15) : 10;
+      steps.push({ phase: 'rest', duration: transDur, exercise: firstMain, label: 'Verso la serie principale' });
+    }
+  }
+
+  // Phase 2: Main Progressive Series
   for (let r = 1; r <= rounds; r++) {
     routine.exercises.forEach((id, i) => {
       const ex = resolveExercise(id);
@@ -887,7 +1048,7 @@ function buildWorkoutSteps(routine, rounds, includeCooldown = false) {
     });
   }
 
-  // Seamless full-body post-workout stretching (5-6 min)
+  // Phase 3: Full-body post-workout stretching (5-6 min)
   if (cdRoutine && cdRoutine.exercises.length) {
     const cdT = getRoutineTiming(cdRoutine);
     const firstCd = resolveExercise(cdRoutine.exercises[0]);
@@ -944,11 +1105,14 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-function startWorkout(routine, rounds, includeCooldownOverride) {
+function startWorkout(routine, rounds, includeCooldownOverride, includeWarmupOverride) {
   if (!routine || !routine.exercises.length) return;
   const includeCooldown = includeCooldownOverride !== undefined
     ? Boolean(includeCooldownOverride)
     : (supportsAutoCooldown(routine) && Boolean(state.autoCooldown));
+  const includeWarmup = includeWarmupOverride !== undefined
+    ? Boolean(includeWarmupOverride)
+    : (supportsAutoWarmup(routine) && Boolean(state.autoWarmup));
   ensureAudioCtx();
   coach.unlockAudio();
   closePreviewModal();
@@ -956,7 +1120,7 @@ function startWorkout(routine, rounds, includeCooldownOverride) {
   player.paused = false;
   player.routine = routine;
   player.includedCooldown = includeCooldown || !supportsAutoCooldown(routine);
-  player.steps = buildWorkoutSteps(routine, rounds || getRoutineTiming(routine).rounds, includeCooldown);
+  player.steps = buildWorkoutSteps(routine, rounds || getRoutineTiming(routine).rounds, includeCooldown, includeWarmup);
   player.index = 0;
   player.elapsedSec = 0;
   player.effort = 'Ottimo';
@@ -1314,6 +1478,39 @@ function bindEvents() {
   document.getElementById('previewModal').addEventListener('click', e => { if (e.target.id === 'previewModal') closePreviewModal(); });
   document.getElementById('previewRoundsDec').addEventListener('click', () => { if (previewRounds > 1) { previewRounds--; renderPreviewContent(); } });
   document.getElementById('previewRoundsInc').addEventListener('click', () => { if (previewRounds < 5) { previewRounds++; renderPreviewContent(); } });
+  const progModeSel = document.getElementById('progModeSelect');
+  const progLvlSel = document.getElementById('progLevelSelect');
+  const progWkSel = document.getElementById('progWeekSelect');
+  if (progModeSel) {
+    progModeSel.addEventListener('change', e => {
+      state.progMode = e.target.value === 'manual' ? 'manual' : 'auto';
+      saveState();
+      renderRoutines();
+    });
+  }
+  if (progLvlSel) {
+    progLvlSel.addEventListener('change', e => {
+      state.manualLevel = Math.max(1, Math.min(4, Number(e.target.value) || 1));
+      saveState();
+      renderRoutines();
+    });
+  }
+  if (progWkSel) {
+    progWkSel.addEventListener('change', e => {
+      state.manualWeek = Math.max(1, Math.min(4, Number(e.target.value) || 1));
+      saveState();
+      renderRoutines();
+    });
+  }
+
+  const wuCheck = document.getElementById('previewWarmupCheck');
+  if (wuCheck) {
+    wuCheck.addEventListener('change', e => {
+      state.autoWarmup = Boolean(e.target.checked);
+      saveState();
+      renderPreviewContent();
+    });
+  }
   const cdCheck = document.getElementById('previewCooldownCheck');
   if (cdCheck) {
     cdCheck.addEventListener('change', e => {
@@ -1323,7 +1520,14 @@ function bindEvents() {
     });
   }
   document.getElementById('startFromPreviewBtn').addEventListener('click', () => {
-    if (previewRoutine) startWorkout(previewRoutine, previewRounds, Boolean(supportsAutoCooldown(previewRoutine) && state.autoCooldown));
+    if (previewRoutine) {
+      startWorkout(
+        previewRoutine,
+        previewRounds,
+        Boolean(supportsAutoCooldown(previewRoutine) && state.autoCooldown),
+        Boolean(supportsAutoWarmup(previewRoutine) && state.autoWarmup)
+      );
+    }
   });
   const startCdBtn = document.getElementById('startCooldownBtn');
   if (startCdBtn) {

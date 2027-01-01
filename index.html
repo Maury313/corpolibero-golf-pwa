@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/styles.css?v=10" />
+  <link rel="stylesheet" href="./css/styles.css?v=11" />
 </head>
 <body>
 
@@ -127,6 +127,46 @@
             <input id="lowImpactToggle" type="checkbox" />
             <span>Solo in piedi (zero tappetino)</span>
           </label>
+        </div>
+      </div>
+
+      <!-- Progressive Level Card (4 weeks per level, automatic monthly level-up) -->
+      <div id="progressionCard" class="card" style="display:flex;flex-direction:column;gap:12px;border-color:color-mix(in srgb,var(--primary) 28%,var(--border));">
+        <div class="flex-between">
+          <div>
+            <div class="flex-row" style="gap:6px;flex-wrap:wrap;">
+              <span id="progLevelBadge" class="badge badge-primary">Livello 1 · Fondamenta</span>
+              <span id="progWeekBadge" class="badge tabular">Settimana 1/4</span>
+            </div>
+            <p id="progDesc" class="text-xs muted" style="margin-top:5px;">Ogni settimana il carico aumenta; dopo 4 settimane passi automaticamente al livello successivo.</p>
+          </div>
+          <div class="flex-row" style="gap:6px;flex-wrap:wrap;">
+            <select id="progModeSelect" aria-label="Modalità progressione" class="select select-inline">
+              <option value="auto">Auto (4 sett.)</option>
+              <option value="manual">Manuale</option>
+            </select>
+            <select id="progLevelSelect" aria-label="Livello" class="select select-inline hidden">
+              <option value="1">Liv. 1</option>
+              <option value="2">Liv. 2</option>
+              <option value="3">Liv. 3</option>
+              <option value="4">Liv. 4</option>
+            </select>
+            <select id="progWeekSelect" aria-label="Settimana" class="select select-inline hidden">
+              <option value="1">Sett. 1</option>
+              <option value="2">Sett. 2</option>
+              <option value="3">Sett. 3</option>
+              <option value="4">Sett. 4</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div class="flex-between text-xs">
+            <span id="progStatsLabel" class="font-medium tabular">40s lavoro · 16s recupero</span>
+            <span id="progNextLabel" class="muted tabular"></span>
+          </div>
+          <div class="progress-track" style="height:7px;">
+            <div id="progBarFill" class="progress-fill" style="width:25%;"></div>
+          </div>
         </div>
       </div>
 
@@ -400,6 +440,10 @@
         </div>
         <span id="previewMetaSummary" class="text-xs muted tabular"></span>
       </div>
+      <label id="previewWarmupRow" class="checkbox-label" style="padding:10px 18px;border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--warning) 8%,var(--card));cursor:pointer;">
+        <input id="previewWarmupCheck" type="checkbox" checked />
+        <span class="text-xs"><strong class="font-medium">Includi riscaldamento attivo iniziale</strong> <span class="muted">(+3–4 min · collo, polsi, bacino, torace, anche)</span></span>
+      </label>
       <label id="previewCooldownRow" class="checkbox-label" style="padding:10px 18px;border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--primary) 6%,var(--card));cursor:pointer;">
         <input id="previewCooldownCheck" type="checkbox" checked />
         <span class="text-xs"><strong class="font-medium">Includi stretching finale tutto il corpo</strong> <span class="muted">(+5–6 min · collo, tronco, polsi, gambe, schiena)</span></span>
@@ -708,6 +752,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=10"></script>
+  <script type="module" src="./js/app.js?v=11"></script>
 </body>
 </html>

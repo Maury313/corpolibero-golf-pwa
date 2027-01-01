@@ -1,5 +1,5 @@
 // CorpoLibero Golf PWA — Service Worker v10 (Network-First App Shell + Cache-First Audio/Vendor)
-const CACHE_NAME = 'corpolibero-golf-v10';
+const CACHE_NAME = 'corpolibero-golf-v11';
 const ASSETS = [
   './',
   './index.html',

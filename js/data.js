@@ -578,117 +578,177 @@ export const CATEGORY_LABELS = {
     ];
     export const GOAL_MAP = Object.fromEntries(GOLF_GOALS.map(g => [g.id, g]));
 
+    export const PROGRESSION_LEVELS = [
+      {
+        level: 1,
+        name: 'Fondamenta',
+        desc: 'Costruisci tecnica, mobilità e ritmo costante su 4 settimane.',
+        bonusRounds: 0,
+        weeks: [
+          { week: 1, label: 'Sett. 1 · Adattamento', work: 40, rest: 16 },
+          { week: 2, label: 'Sett. 2 · Volume',      work: 45, rest: 16 },
+          { week: 3, label: 'Sett. 3 · Resistenza',  work: 50, rest: 15 },
+          { week: 4, label: 'Sett. 4 · Picco',       work: 55, rest: 15 }
+        ]
+      },
+      {
+        level: 2,
+        name: 'Progressione',
+        desc: 'Aggiunge un giro extra e più carico su tronco, core e gambe.',
+        bonusRounds: 1,
+        weeks: [
+          { week: 1, label: 'Sett. 1 · Nuovo livello', work: 45, rest: 15 },
+          { week: 2, label: 'Sett. 2 · Carico',        work: 50, rest: 15 },
+          { week: 3, label: 'Sett. 3 · Intensità',     work: 55, rest: 14 },
+          { week: 4, label: 'Sett. 4 · Picco',         work: 60, rest: 14 }
+        ]
+      },
+      {
+        level: 3,
+        name: 'Performance',
+        desc: 'Lavoro intenso e recuperi più compatti per forza e velocità.',
+        bonusRounds: 1,
+        weeks: [
+          { week: 1, label: 'Sett. 1 · Nuovo livello', work: 50, rest: 14 },
+          { week: 2, label: 'Sett. 2 · Spinta',        work: 55, rest: 13 },
+          { week: 3, label: 'Sett. 3 · Potenza',       work: 60, rest: 13 },
+          { week: 4, label: 'Sett. 4 · Picco',         work: 65, rest: 12 }
+        ]
+      },
+      {
+        level: 4,
+        name: 'Pro Tour',
+        desc: 'Massima durata, +2 giri e condizionamento completo da gara.',
+        bonusRounds: 2,
+        weeks: [
+          { week: 1, label: 'Sett. 1 · Nuovo livello', work: 55, rest: 13 },
+          { week: 2, label: 'Sett. 2 · Resistenza',    work: 60, rest: 12 },
+          { week: 3, label: 'Sett. 3 · Elite',         work: 65, rest: 12 },
+          { week: 4, label: 'Sett. 4 · Picco Tour',    work: 70, rest: 12 }
+        ]
+      }
+    ];
+
     export const DEFAULT_ROUTINES = [
       {
         id: 'golf_pregiro',
         title: 'Riscaldamento Pre-Giro (in piedi)',
-        description: 'Tutto in piedi, zero bisogno di tappetino: perfetti 6 minuti prima di andare al campo pratica o sul tee della 1.',
+        description: 'Tutto in piedi, zero tappetino: attivazione completa prima di andare al campo pratica o sul tee della 1.',
         tag: 'Pre-giro',
         category: 'pregiro',
         goals: ['pregiro', 'rotazione', 'schiena'],
         effortType: 'mobilita',
         level: 'Tutti i livelli',
         defaultRounds: 1,
-        workOverride: 35,
+        workOverride: 40,
         restOverride: 10,
-        exercises: ['breathing', 'wrist_mobility', 'pelvic_tilt', 'standing_t_turn', 'hip_circles', 'lunge_twist', 'single_leg_hinge']
+        skipWarmup: true,
+        exercises: ['breathing', 'wrist_mobility', 'pelvic_tilt', 'standing_t_turn', 'hip_circles', 'lunge_twist', 'single_leg_hinge', 'speed_swings']
+      },
+      {
+        id: 'golf_warmup_daily',
+        title: 'Riscaldamento Attivo (3–4 min)',
+        description: 'Preparazione articolare rapida prima di ogni sessione: collo, polsi, bacino, torace e anche.',
+        tag: 'Riscaldamento',
+        category: 'pregiro',
+        goals: ['pregiro', 'rotazione', 'schiena'],
+        effortType: 'mobilita',
+        level: 'Tutti i livelli',
+        defaultRounds: 1,
+        workOverride: 30,
+        restOverride: 10,
+        isWarmup: true,
+        skipWarmup: true,
+        exercises: ['neck_rotation', 'wrist_mobility', 'pelvic_tilt', 'standing_t_turn', 'hip_circles']
       },
       {
         id: 'golf_rotazione',
         title: 'Rotazione & Backswing Fluido',
-        description: 'Sblocca torace, spalle e anche per aumentare l\'ampiezza di rotazione senza compensare con la bassa schiena.',
+        description: 'Sessione completa per sbloccare torace, spalle, obliqui e anche per un giro ampio senza compensare con i lombi.',
         tag: 'Rotazione & Backswing',
         category: 'rotazione',
         goals: ['rotazione', 'schiena'],
         effortType: 'mobilita',
         level: 'Tutti i livelli',
-        defaultRounds: 1,
-        workOverride: 45,
-        restOverride: 10,
-        exercises: ['cat_cow', 'thread_needle', 'open_book', 'wall_angels', 'hip_9090', 'lunge_twist']
+        defaultRounds: 2,
+        exercises: ['cat_cow', 'thread_needle', 'open_book', 'wall_angels', 'hip_9090', 'lunge_twist', 'side_reach', 'scorpion_stretch']
       },
       {
         id: 'golf_core_potenza',
         title: 'Potenza Rotazionale & Core',
-        description: 'Costruisci un centro solido e anti-rotazionale per trasferire più energia al bastone e mantenere l\'angolo di postura.',
+        description: 'Costruisci un centro di ferro e anti-rotazionale per trasferire più energia al bastone e tenere la postura.',
         tag: 'Core & Potenza',
         category: 'core',
         goals: ['distanza', 'stabilita', 'schiena'],
         effortType: 'forza',
         level: 'Intermedio',
         defaultRounds: 2,
-        exercises: ['dead_bug', 'bird_dog', 'side_plank', 'shoulder_taps', 'russian_twist', 'bicycle_crunch']
+        exercises: ['dead_bug', 'bird_dog', 'side_plank', 'shoulder_taps', 'russian_twist', 'bicycle_crunch', 'superman_ytw', 'pushup']
       },
       {
         id: 'golf_equilibrio_spinta',
         title: 'Spinta da Terra & Equilibrio',
-        description: 'Glutei forti, gambe resistenti e appoggio monopodalico stabile per un impatto pulito e un finish fermo.',
+        description: 'Glutei potenti, gambe esplosive e appoggio monopodalico solido per un impatto pulito e un finish stabile.',
         tag: 'Gambe & Equilibrio',
         category: 'forza',
         goals: ['distanza', 'stabilita', 'resistenza'],
         effortType: 'forza',
         level: 'Intermedio',
         defaultRounds: 2,
-        exercises: ['squat', 'single_leg_hinge', 'glute_bridge_single', 'lunge_twist', 'stork_turn', 'calf_raise']
+        exercises: ['squat', 'single_leg_hinge', 'glute_bridge_single', 'lunge_twist', 'stork_turn', 'calf_raise', 'split_drive', 'skater_hops']
       },
       {
         id: 'golf_resistenza_gambe',
         title: 'Resistenza per 18 Buche (in piedi)',
-        description: 'Circuito interamente in piedi per mantenere gambe reattive, postura stabile e lucidità fino all\'ultima buca.',
+        description: 'Circuito completo in piedi per gambe fresche, spinta costante e lucidità fino alla buca 18.',
         tag: 'Gambe & Equilibrio',
         category: 'forza',
         goals: ['resistenza', 'stabilita', 'pregiro'],
         effortType: 'forza',
         level: 'Tutti i livelli',
         defaultRounds: 2,
-        exercises: ['squat', 'lunge_twist', 'single_leg_hinge', 'calf_raise', 'stork_turn', 'pelvic_tilt', 'breathing']
+        exercises: ['squat', 'lunge_twist', 'single_leg_hinge', 'calf_raise', 'stork_turn', 'pelvic_tilt', 'split_drive', 'speed_swings']
       },
       {
         id: 'golf_schiena_gomiti',
         title: 'Salute Schiena, Spalle & Polsi',
-        description: 'Prevenzione mirata contro lombalgia post-giro, postura curva (C-posture) e fastidi a polsi e avambracci.',
+        description: 'Lavoro completo di prevenzione contro lombalgia post-giro, postura curva (C-posture) e fastidi a polsi e presa.',
         tag: 'Schiena & Recupero',
         category: 'prevenzione',
         goals: ['schiena', 'rotazione'],
         effortType: 'mobilita',
         level: 'Principiante',
-        defaultRounds: 1,
-        workOverride: 40,
-        restOverride: 12,
+        defaultRounds: 2,
         exercises: ['wrist_mobility', 'grip_endurance', 'neck_rotation', 'pelvic_tilt', 'wall_angels', 'superman_ytw', 'glute_bridge_single', 'figure_four', 'spinal_twist']
       },
       {
         id: 'golf_elasticita_tronco',
         title: 'Elasticità Profonda del Tronco',
-        description: 'Sequenza completa per allungare obliqui, colonna dorsale, fianchi e collo: più ampiezza nel backswing senza tensioni.',
+        description: 'Sequenza lunga per allungare obliqui, colonna dorsale, fianchi, catena posteriore e collo senza tensioni.',
         tag: 'Rotazione & Backswing',
         category: 'rotazione',
         goals: ['rotazione', 'schiena'],
         effortType: 'mobilita',
         level: 'Tutti i livelli',
-        defaultRounds: 1,
-        workOverride: 45,
-        restOverride: 10,
-        exercises: ['cat_cow', 'side_reach', 'open_book', 'thread_needle', 'scorpion_stretch', 'hip_9090', 'neck_rotation']
+        defaultRounds: 2,
+        exercises: ['cat_cow', 'side_reach', 'open_book', 'thread_needle', 'scorpion_stretch', 'hip_9090', 'neck_rotation', 'hamstring_fold']
       },
       {
         id: 'golf_velocita_distanza',
         title: 'Velocità & Distanza Esplosiva',
-        description: 'Potenza da terra, spinte laterali e swing rapidi a vuoto per aumentare la velocità dello swing e allungare le distanze.',
+        description: 'Potenza da terra, spinte laterali, core dinamico e swing veloci a vuoto per guadagnare metri col driver.',
         tag: 'Core & Potenza',
         category: 'core',
         goals: ['distanza', 'stabilita', 'rotazione'],
         effortType: 'forza',
         level: 'Energico',
         defaultRounds: 2,
-        workOverride: 30,
-        restOverride: 25,
-        exercises: ['standing_t_turn', 'speed_swings', 'jump_squat', 'skater_hops', 'split_drive', 'russian_twist', 'side_plank']
+        exercises: ['standing_t_turn', 'speed_swings', 'jump_squat', 'skater_hops', 'split_drive', 'russian_twist', 'side_plank', 'pushup']
       },
       {
         id: 'golf_post18',
         title: 'Recupero Post-18 Buche',
-        description: 'Rilassa gambe, schiena e sistema nervoso dopo la partita per recuperare prima e sentirti leggero il giorno dopo.',
+        description: 'Rilassa gambe, schiena e sistema nervoso dopo la partita per recuperare prima ed essere sciolto il giorno dopo.',
         tag: 'Schiena & Recupero',
         category: 'prevenzione',
         goals: ['resistenza', 'schiena'],
@@ -697,7 +757,8 @@ export const CATEGORY_LABELS = {
         defaultRounds: 1,
         workOverride: 45,
         restOverride: 10,
-        exercises: ['breathing', 'figure_four', 'hip_9090', 'spinal_twist', 'child_pose', 'wrist_mobility']
+        skipWarmup: true,
+        exercises: ['breathing', 'figure_four', 'hip_9090', 'spinal_twist', 'child_pose', 'hamstring_fold', 'quad_stretch', 'wrist_mobility']
       },
       {
         id: 'golf_stretching_finale',
@@ -711,14 +772,16 @@ export const CATEGORY_LABELS = {
         defaultRounds: 1,
         workOverride: 30,
         restOverride: 10,
+        isCooldown: true,
+        skipWarmup: true,
         exercises: ['neck_rotation', 'side_reach', 'wrist_mobility', 'hamstring_fold', 'quad_stretch', 'figure_four', 'child_pose', 'breathing']
       }
     ];
 
     export const INTENSITY_PRESETS = {
-      dolce:       { work: 25, rest: 20, label: '25s / 20s' },
-      equilibrato: { work: 35, rest: 15, label: '35s / 15s' },
-      intenso:     { work: 45, rest: 15, label: '45s / 15s' }
+      dolce:       { work: 30, rest: 18, deltaWork: -5, deltaRest: 2, label: '−5s lavoro / +2s rec.' },
+      equilibrato: { work: 40, rest: 16, deltaWork: 0,  deltaRest: 0, label: 'Standard livello' },
+      intenso:     { work: 50, rest: 14, deltaWork: 5,  deltaRest: -2, label: '+5s lavoro / −2s rec.' }
     };
 
 export function getYoutubeTutorialUrl(ex) {
