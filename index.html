@@ -618,18 +618,21 @@
             <video id="playerCustomVideo" class="hidden" loop muted playsinline controls></video>
             <iframe id="playerCustomIframe" class="hidden" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Video esercizio"></iframe>
             <span id="demoPhaseBadge" class="demo-chip demo-chip-left">Dimostrazione</span>
-            <span id="demoModeBadge" class="demo-chip demo-chip-right">LIVE LOOP</span>
+            <span id="demoModeBadge" class="demo-chip demo-chip-right">3D LIVE</span>
           </div>
           <div class="demo-controls">
             <div class="flex-row">
-              <button id="toggleVideoModeBtn" type="button" class="btn btn-soft btn-sm" style="padding:4px 9px;">Demo animata</button>
-              <button id="demoSpeedBtn" type="button" class="btn btn-outline btn-sm tabular" style="padding:4px 9px;">1×</button>
-              <button id="demoVideoPlayBtn" type="button" class="btn btn-outline btn-sm" style="padding:4px 9px;">Ferma demo</button>
+              <button type="button" data-cam="iso" class="btn btn-soft btn-sm cam-btn" style="padding:4px 8px;">3/4</button>
+              <button type="button" data-cam="front" class="btn btn-outline btn-sm cam-btn" style="padding:4px 8px;">Fronte</button>
+              <button type="button" data-cam="side" class="btn btn-outline btn-sm cam-btn" style="padding:4px 8px;">Lato</button>
+              <button id="demoSpeedBtn" type="button" class="btn btn-outline btn-sm tabular" style="padding:4px 8px;">1×</button>
+              <button id="demoVideoPlayBtn" type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;">Ferma</button>
             </div>
             <div class="flex-row">
-              <label for="playerVideoUpload" class="btn btn-outline btn-sm" style="padding:4px 9px;cursor:pointer;">Usa tuo MP4</label>
+              <button id="toggleVideoModeBtn" type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;">YouTube (opz.)</button>
+              <label for="playerVideoUpload" class="btn btn-outline btn-sm" style="padding:4px 8px;cursor:pointer;">MP4</label>
               <input id="playerVideoUpload" type="file" accept="video/*" class="hidden" />
-              <a id="playerYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Apri su YouTube ↗</a>
+              <a id="playerYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">YouTube ↗</a>
             </div>
           </div>
           <p id="playerVideoCredit" class="text-xs muted hidden" style="padding:0 12px 8px;background:var(--card);"></p>

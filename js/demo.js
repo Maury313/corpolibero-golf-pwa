@@ -1,4 +1,7 @@
-// CorpoLibero Golf PWA — Realistic Volumetric Anatomical Animations (2-Bone IK, 60fps, Zero Ads, Offline)
+// CorpoLibero Golf PWA — 3D WebGL Golfer Controller (Three.js) + 2D Canvas Fallback + SVG Thumbnails
+import { isWebGLAvailable, render3DDemo, set3DCameraPreset, refresh3DTheme, resize3DCanvas } from './demo3d.js';
+
+export { isWebGLAvailable };
 
 export const demoState = {
   rafId: null,
@@ -1452,6 +1455,15 @@ export function renderCanvasDemo(canvas, type, tSec, labelEl, exId = '') {
   if (labelEl) labelEl.textContent = phase;
 }
 
+function renderFrame(canvas, type, tSec, labelEl, exId) {
+  if (!canvas) return;
+  if (isWebGLAvailable()) {
+    const ok = render3DDemo(canvas, exId || type, tSec, labelEl);
+    if (ok) return;
+  }
+  renderCanvasDemo(canvas, type, tSec, labelEl, exId);
+}
+
 function demoTick(ts) {
   if (!demoState.lastTs) demoState.lastTs = ts;
   const dt = Math.min(0.05, Math.max(0, (ts - demoState.lastTs) / 1000));
@@ -1466,10 +1478,10 @@ function demoTick(ts) {
 
   try {
     if (playerActive && pCanvas && !pCanvas.classList.contains('hidden')) {
-      renderCanvasDemo(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
+      renderFrame(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
     }
     if (detailActive && dCanvas && !dCanvas.classList.contains('hidden') && demoState.currentDetailType) {
-      renderCanvasDemo(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
+      renderFrame(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
     }
   } catch (err) {
     console.error('Demo render error:', err);
@@ -1483,6 +1495,20 @@ function demoTick(ts) {
   }
 }
 
+export function setDemoCameraPreset(preset) {
+  const pCanvas = document.getElementById('playerDemoCanvas');
+  const dCanvas = document.getElementById('exDetailCanvas');
+  if (pCanvas) set3DCameraPreset(pCanvas, preset);
+  if (dCanvas) set3DCameraPreset(dCanvas, preset);
+}
+
+export function handleDemoResize() {
+  const pCanvas = document.getElementById('playerDemoCanvas');
+  const dCanvas = document.getElementById('exDetailCanvas');
+  if (pCanvas) resize3DCanvas(pCanvas);
+  if (dCanvas) resize3DCanvas(dCanvas);
+}
+
 export function ensureDemoLoop() {
   if (!demoState.rafId) {
     demoState.lastTs = 0;
@@ -1492,12 +1518,14 @@ export function ensureDemoLoop() {
 
 export function redrawAllDemos() {
   const pCanvas = document.getElementById('playerDemoCanvas');
+  if (pCanvas) refresh3DTheme(pCanvas);
   if (demoState.isPlayerActive && demoState.isPlayerActive() && pCanvas && !pCanvas.classList.contains('hidden')) {
-    renderCanvasDemo(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
+    renderFrame(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
   }
   const dCanvas = document.getElementById('exDetailCanvas');
+  if (dCanvas) refresh3DTheme(dCanvas);
   if (dCanvas && demoState.currentDetailType) {
-    renderCanvasDemo(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
+    renderFrame(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
   }
 }
 

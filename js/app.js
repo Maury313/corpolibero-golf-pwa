@@ -20,7 +20,7 @@ import {
   chimeComplete,
   createVoiceCoach
 } from './voice.js';
-import { demoState, ensureDemoLoop, redrawAllDemos, getExerciseSvg } from './demo.js';
+import { demoState, ensureDemoLoop, redrawAllDemos, getExerciseSvg, isWebGLAvailable, setDemoCameraPreset, handleDemoResize } from './demo.js';
 
 const STORAGE_KEY = 'corpolibero_golf_pwa_v1';
 const RING_CIRC = 2 * Math.PI * 52;
@@ -41,6 +41,7 @@ function loadState() {
       const validGoals = Array.isArray(p.selectedGoals) ? p.selectedGoals.filter(id => GOAL_MAP[id]) : defaultGoals;
       const needsV4Upgrade = !p.v4Migrated;
       const needsV6Upgrade = !p.v6Migrated;
+      const needsV8Upgrade = !p.v8Migrated;
       return {
         theme: p.theme || 'auto',
         intensity: p.intensity || 'equilibrato',
@@ -58,7 +59,8 @@ function loadState() {
         preferRealVideo: needsV4Upgrade ? false : Boolean(p.preferRealVideo),
         v4Migrated: true,
         v6Migrated: true,
-        autoCooldown: p.autoCooldown !== undefined ? Boolean(p.autoCooldown) : true,
+        v8Migrated: true,
+        autoCooldown: needsV8Upgrade ? true : (p.autoCooldown !== undefined ? Boolean(p.autoCooldown) : true),
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -83,6 +85,7 @@ function loadState() {
     preferRealVideo: false,
     v4Migrated: true,
     v6Migrated: true,
+    v8Migrated: true,
     autoCooldown: true,
     installDismissed: false,
     videoLinks: {},
@@ -283,7 +286,8 @@ function updateGreeting() {
    VIDEO VISUAL SYNC (IndexedDB Blob MP4 > Pasted YouTube/MP4 URL > Live 60fps Canvas)
    ===================================================================== */
 function updateVideoModeButtons() {
-  const label = state.preferRealVideo ? 'Torna ad animazione' : 'Video YouTube (opz.)';
+  const gl = isWebGLAvailable();
+  const label = state.preferRealVideo ? (gl ? 'Torna a 3D' : 'Torna ad animazione') : 'YouTube (opz.)';
   const pBtn = document.getElementById('toggleVideoModeBtn');
   const dBtn = document.getElementById('detailVideoModeBtn');
   if (pBtn) pBtn.textContent = label;
@@ -293,6 +297,7 @@ function updateVideoModeButtons() {
   const showCanvasControls = !state.preferRealVideo || !navigator.onLine;
   if (speedBtn) speedBtn.classList.toggle('hidden', !showCanvasControls && !customVideoUrls[player.steps[player.index]?.exercise?.id]);
   if (pauseBtn) pauseBtn.classList.toggle('hidden', !showCanvasControls && !customVideoUrls[player.steps[player.index]?.exercise?.id]);
+  document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('hidden', !gl || !showCanvasControls));
 }
 
 function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
@@ -357,8 +362,9 @@ function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
     videoEl.classList.add('hidden');
     if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
     canvasEl.classList.remove('hidden');
-    if (modeBadgeEl) modeBadgeEl.textContent = 'LIVE LOOP';
-    setCredit(navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : '');
+    const gl = isWebGLAvailable();
+    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D LIVE' : 'LIVE LOOP';
+    setCredit(gl ? 'Modello 3D interattivo: trascina per ruotare 360° o usa i tasti 3/4, Fronte e Lato.' : (navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : ''));
   }
   updateVideoModeButtons();
 }
@@ -587,7 +593,7 @@ function openPreviewModal(routine) {
 }
 
 const getCooldownRoutine = () => DEFAULT_ROUTINES.find(r => r.id === 'golf_stretching_finale') || null;
-const supportsAutoCooldown = (r) => Boolean(r && !['golf_stretching_finale', 'golf_post18', 'golf_pregiro'].includes(r.id));
+const supportsAutoCooldown = (r) => Boolean(r && r.id !== 'golf_stretching_finale');
 
 function renderPreviewContent() {
   if (!previewRoutine) return;
@@ -1373,6 +1379,17 @@ function bindEvents() {
   document.getElementById('toggleVideoModeBtn').addEventListener('click', toggleVideoMode);
   document.getElementById('detailVideoModeBtn').addEventListener('click', toggleVideoMode);
 
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setDemoCameraPreset(btn.dataset.cam);
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.classList.toggle('btn-soft', b === btn);
+        b.classList.toggle('btn-outline', b !== btn);
+      });
+    });
+  });
+  window.addEventListener('resize', handleDemoResize);
+
   document.getElementById('demoSpeedBtn').addEventListener('click', e => {
     demoState.speed = demoState.speed === 1.0 ? 0.5 : 1.0;
     e.currentTarget.textContent = demoState.speed === 1.0 ? '1×' : '0.5×';
@@ -1382,7 +1399,7 @@ function bindEvents() {
 
   document.getElementById('demoVideoPlayBtn').addEventListener('click', e => {
     demoState.paused = !demoState.paused;
-    e.currentTarget.textContent = demoState.paused ? 'Riprendi demo' : 'Ferma demo';
+    e.currentTarget.textContent = demoState.paused ? 'Riprendi' : 'Ferma';
     const v = document.getElementById('playerCustomVideo');
     if (v && !v.classList.contains('hidden')) {
       if (demoState.paused) v.pause();

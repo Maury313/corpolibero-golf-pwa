@@ -1,58 +1,40 @@
-// CorpoLibero Golf PWA — Human Neural Italian Voice Coach (Isabella HD & Diego HD) + Web Speech Fallback
+// CorpoLibero Golf PWA — High-Energy Neural Italian Coach (Web Audio API Mixing Over Background Music)
 
 const synthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let availableVoices = [];
 let audioCtx = null;
+let voiceGain = null;
 let captionTimer = null;
 
-// Single persistent audio element unlocked on first user gesture (essential for iOS Safari / Android Chrome)
-const voiceAudio = typeof Audio !== 'undefined' ? new Audio() : null;
-if (voiceAudio) {
-  voiceAudio.preload = 'auto';
-  try { voiceAudio.playsInline = true; } catch { /* ignore */ }
-}
-const preloadAudio = typeof Audio !== 'undefined' ? new Audio() : null;
-if (preloadAudio) {
-  preloadAudio.preload = 'auto';
+// Prefer ambient mixing so background music (Spotify, Apple Music, etc.) keeps playing on iOS 17+ / modern browsers
+function configureAmbientAudioSession() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.audioSession && 'type' in navigator.audioSession) {
+      navigator.audioSession.type = 'ambient';
+    }
+  } catch { /* ignore unsupported browsers */ }
 }
 
-let activePriority = 'none';
-let activeAudioPlaying = false;
+const bufferCache = new Map(); // url -> Promise<AudioBuffer | null>
+let activeSource = null;
+let activePriority = 'none'; // 'none' | 'normal' | 'countdown' | 'high'
+let activePlaying = false;
 let audioManifest = null;
 let manifestPromise = null;
-let unlocked = false;
 
-// Tiny silent WAV data URI for reliable iOS audio element unlock on user gesture
-const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
-// Natural spoken Italian phrasing (used for Web Speech fallback)
 const START_LINES = [
-  'Ottimo ritmo, controllo e fluidità.',
-  'Spingi bene e mantieni il centro saldo.',
-  'Bene così, spalle basse e respiro regolare.',
-  'Cerca la massima qualità in ogni movimento.',
-  'Benissimo, senti lavorare il corpo per il tuo swing.'
+  'Via! Spingi forte, ritmo e controllo!',
+  'Carica! Centro di ferro e massima fluidità!',
+  'Andiamo! Spalle basse e spinta decisa!'
 ];
-
 const HALFWAY_LINES = [
-  'Sei a metà, stai andando benissimo.',
-  'Ottimo ritmo, continua così fino alla fine.',
-  'A metà tempo. Mantieni la postura bella pulita.',
-  'Perfetto, ultimi secondi con grande controllo.'
+  'Forza, sei a metà! Non mollare!',
+  'Metà tempo! Spingi ancora con controllo!'
 ];
-
-const REST_LINES = [
-  'Stop, ottimo lavoro. Sciogli le spalle e respira.',
-  'Ben fatto. Prendi un bel respiro profondo.',
-  'Ottimo così. Recupera con calma.'
-];
-
 const DONE_LINES = [
-  'Davvero un ottimo lavoro, il tuo swing ti ringrazierà.',
-  'Sessione completata alla grande. Complimenti per la costanza.',
-  'Benissimo, oggi hai fatto un bel passo avanti.'
+  'Grandissimo! Sessione completata alla grande!',
+  'Fantastico lavoro! Il tuo swing oggi fa un salto di qualità!'
 ];
-
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const ROBOTIC_PATTERN = /eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|albert|boing|bells|bubbles|cellos|espeak|compact/i;
 
@@ -68,53 +50,84 @@ function scoreItalianVoice(v) {
 }
 
 export function ensureAudioCtx() {
-  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+  configureAmbientAudioSession();
+  if (!audioCtx && typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     audioCtx = new Ctx();
+    voiceGain = audioCtx.createGain();
+    voiceGain.gain.value = 1.2; // crisp presence over background music
+    voiceGain.connect(audioCtx.destination);
   }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
 }
 
-export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.09, delay = 0) {
+export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.08, delay = 0) {
   if (!enabled) return;
   try {
-    ensureAudioCtx();
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime + delay;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.014);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   } catch { /* ignore */ }
 }
 
-export const chimeCountdown = on => playTone(on, 587, 0.08, 'sine', 0.08);
+export const chimeCountdown = on => playTone(on, 659, 0.07, 'sine', 0.07);
 export const chimeWorkStart = on => {
-  playTone(on, 523, 0.10, 'triangle', 0.09, 0);
-  playTone(on, 659, 0.10, 'triangle', 0.10, 0.08);
-  playTone(on, 784, 0.22, 'triangle', 0.10, 0.16);
+  playTone(on, 523, 0.09, 'triangle', 0.08, 0);
+  playTone(on, 659, 0.09, 'triangle', 0.09, 0.07);
+  playTone(on, 784, 0.20, 'triangle', 0.09, 0.14);
 };
 export const chimeRestStart = on => {
-  playTone(on, 523, 0.14, 'sine', 0.08, 0);
-  playTone(on, 392, 0.24, 'sine', 0.07, 0.11);
+  playTone(on, 523, 0.12, 'sine', 0.07, 0);
+  playTone(on, 392, 0.20, 'sine', 0.06, 0.10);
 };
 export const chimeHalfway = on => {
-  playTone(on, 659, 0.09, 'sine', 0.09, 0);
-  playTone(on, 784, 0.12, 'sine', 0.09, 0.10);
+  playTone(on, 659, 0.08, 'sine', 0.08, 0);
+  playTone(on, 880, 0.11, 'sine', 0.08, 0.09);
 };
 export const chimeComplete = on => {
-  playTone(on, 523, 0.14, 'triangle', 0.10, 0);
-  playTone(on, 659, 0.14, 'triangle', 0.10, 0.10);
-  playTone(on, 784, 0.16, 'triangle', 0.11, 0.20);
-  playTone(on, 1046, 0.36, 'sine', 0.11, 0.31);
+  playTone(on, 523, 0.13, 'triangle', 0.09, 0);
+  playTone(on, 659, 0.13, 'triangle', 0.09, 0.09);
+  playTone(on, 784, 0.15, 'triangle', 0.10, 0.18);
+  playTone(on, 1046, 0.34, 'sine', 0.10, 0.28);
 };
+
+// Strip leading/trailing silence in decoded PCM so countdown clips ("Tre!", "Due!", "Uno!") fire cleanly every second
+function trimSilence(ctx, buffer, threshold = 0.012) {
+  try {
+    const ch = buffer.getChannelData(0);
+    const len = ch.length;
+    let start = 0;
+    while (start < len && Math.abs(ch[start]) < threshold) start++;
+    let end = len - 1;
+    while (end > start && Math.abs(ch[end]) < threshold) end--;
+    const pad = Math.floor(buffer.sampleRate * 0.03);
+    start = Math.max(0, start - pad);
+    end = Math.min(len - 1, end + pad);
+    const newLen = Math.max(1, end - start + 1);
+    if (newLen >= len * 0.92) return buffer;
+    const out = ctx.createBuffer(buffer.numberOfChannels, newLen, buffer.sampleRate);
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      out.getChannelData(c).set(buffer.getChannelData(c).subarray(start, end + 1));
+    }
+    return out;
+  } catch {
+    return buffer;
+  }
+}
 
 function loadManifest() {
   if (audioManifest) return Promise.resolve(audioManifest);
@@ -130,7 +143,28 @@ function loadManifest() {
   return manifestPromise;
 }
 
+function fetchAndDecode(url, shouldTrim = false) {
+  const key = shouldTrim ? `${url}#trim` : url;
+  if (bufferCache.has(key)) return bufferCache.get(key);
+  const p = (async () => {
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return null;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+      return shouldTrim ? trimSilence(ctx, decoded) : decoded;
+    } catch {
+      return null;
+    }
+  })();
+  bufferCache.set(key, p);
+  return p;
+}
+
 if (typeof window !== 'undefined') {
+  configureAmbientAudioSession();
   loadManifest();
 }
 
@@ -166,38 +200,28 @@ export function createVoiceCoach(getState, escapeHtml) {
     if (eng !== 'system') {
       if (status) {
         status.textContent = eng === 'isabella'
-          ? 'Voce neurale studio Isabella (Donna · Italiana HD): suono caldo e naturale su iPhone e Android, salvata in cache automaticamente.'
-          : 'Voce neurale studio Diego (Uomo · Italiano HD): suono caldo e naturale su iPhone e Android, salvata in cache automaticamente.';
+          ? 'Voce coach Isabella HD ad alta energia: si sovrappone alla tua musica di sottofondo tramite Web Audio senza fermarla.'
+          : 'Voce coach Diego HD ad alta energia: si sovrappone alla tua musica di sottofondo tramite Web Audio senza fermarla.';
       }
       return;
     }
-
     if (!sel || !status) return;
     if (!synthSupported) {
-      sel.innerHTML = `<option value="">Non supportato in questo browser</option>`;
+      sel.innerHTML = `<option value="">Non supportato</option>`;
       sel.disabled = true;
-      status.textContent = 'Sintesi vocale di sistema non supportata qui: scegli Isabella o Diego (Neurali HD).';
+      status.textContent = 'Sintesi di sistema non supportata: scegli Isabella o Diego HD.';
       return;
     }
-
     const it = getItalianVoices();
     const cleanIt = it.filter(v => !ROBOTIC_PATTERN.test(v.name || ''));
     const list = cleanIt.length > 0 ? cleanIt : (it.length > 0 ? it : availableVoices);
-
-    if (list.length === 0) {
-      sel.innerHTML = `<option value="">Voce predefinita di sistema</option>`;
-      sel.disabled = false;
-      status.textContent = 'Nessuna voce italiana trovata sul dispositivo. Ti consigliamo Isabella o Diego (Neurali HD).';
-      return;
-    }
     sel.disabled = false;
-    sel.innerHTML = list.map(v => {
-      const hd = /premium|enhanced|migliorata|neural|natural|google\s+italiano/i.test(v.name || '') ? ' · HD' : '';
-      return `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)}${hd}</option>`;
-    }).join('');
+    sel.innerHTML = list.length
+      ? list.map(v => `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)}</option>`).join('')
+      : `<option value="">Voce predefinita di sistema</option>`;
     const chosen = getSelectedVoice();
     if (chosen) sel.value = chosen.voiceURI;
-    status.textContent = 'Modalità browser attiva: se suona metallica sul telefono, scegli Isabella o Diego (Neurali HD) qui sopra.';
+    status.textContent = 'Voce browser attiva (può interrompere la musica). Ti consigliamo Isabella o Diego HD.';
   }
 
   function refreshVoices() {
@@ -215,34 +239,17 @@ export function createVoiceCoach(getState, escapeHtml) {
     populateSelect();
   }
 
-  if (voiceAudio) {
-    voiceAudio.addEventListener('ended', () => {
-      activeAudioPlaying = false;
-      activePriority = 'none';
-    });
-    voiceAudio.addEventListener('error', () => {
-      activeAudioPlaying = false;
-      activePriority = 'none';
-    });
-    voiceAudio.addEventListener('pause', () => {
-      activeAudioPlaying = false;
-    });
-  }
-
   function showCaption(text) {
     const el = document.getElementById('coachLiveCaption');
     if (!el) return;
     el.textContent = text;
     clearTimeout(captionTimer);
-    const holdMs = Math.max(5000, Math.min(13000, (text || '').length * 80));
+    const holdMs = Math.max(4500, Math.min(12500, (text || '').length * 75));
     captionTimer = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, holdMs);
   }
 
   function cleanName(name) {
-    return String(name || '')
-      .replace(/\s*\([^)]*\)/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return String(name || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   }
 
   function normalizeForSpeech(text) {
@@ -267,57 +274,51 @@ export function createVoiceCoach(getState, escapeHtml) {
     let words = 0;
     for (const s of sentences) {
       const w = s.split(/\s+/).length;
-      if (out.length === 0 || words + w <= maxWords) {
-        out.push(s);
-        words += w;
-      } else {
-        break;
-      }
+      if (out.length === 0 || words + w <= maxWords) { out.push(s); words += w; } else break;
     }
     return out.join(' ');
   }
 
-  function getRecommendedPrepSec(ex, fallback = 15) {
+  function getRecommendedPrepSec(ex, fallback = 14) {
     if (!ex || !getState().voiceEnabled) return fallback;
     const eng = getEngine();
     if (eng === 'system' || !audioManifest || !audioManifest.durations) return fallback;
     const dur = audioManifest.durations[eng]?.[`prep_${ex.id}`];
     if (!dur) return fallback;
-    const rate = Math.max(0.85, Math.min(1.25, Number(getState().voiceRate) || 1.0));
-    const adjusted = dur / rate;
-    return Math.max(fallback, Math.min(22, Math.ceil(adjusted + 2.0)));
+    const rate = Math.max(0.88, Math.min(1.22, Number(getState().voiceRate) || 1.0));
+    return Math.max(fallback, Math.min(20, Math.ceil(dur / rate + 2.4)));
+  }
+
+  function stopCurrentSource() {
+    if (activeSource) {
+      try { activeSource.onended = null; activeSource.stop(); } catch { /* ignore */ }
+      try { activeSource.disconnect(); } catch { /* ignore */ }
+      activeSource = null;
+    }
+    activePlaying = false;
+    activePriority = 'none';
   }
 
   function unlockAudio() {
-    ensureAudioCtx();
-    if (!voiceAudio || unlocked) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    // Play a 1-sample silent Web Audio buffer to unlock iOS AudioContext cleanly without stealing Spotify media focus
     try {
-      voiceAudio.muted = true;
-      voiceAudio.src = SILENT_WAV;
-      const p = voiceAudio.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          voiceAudio.pause();
-          voiceAudio.muted = false;
-          unlocked = true;
-        }).catch(() => {
-          voiceAudio.muted = false;
-        });
-      } else {
-        voiceAudio.muted = false;
-        unlocked = true;
-      }
-    } catch {
-      voiceAudio.muted = false;
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch { /* ignore */ }
+    // Pre-warm countdown clips immediately so 3-2-1 fires with zero network delay!
+    const eng = getEngine();
+    if (eng !== 'system') {
+      ['c3', 'c2', 'c1', 'start', 'switch'].forEach(id => fetchAndDecode(`./audio/${eng}/${id}.mp3`, /^c[123]$/.test(id)));
     }
   }
 
   function stop() {
-    if (voiceAudio) {
-      try { voiceAudio.pause(); voiceAudio.currentTime = 0; } catch { /* ignore */ }
-    }
-    activeAudioPlaying = false;
-    activePriority = 'none';
+    stopCurrentSource();
     if (synthSupported) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
     }
@@ -328,25 +329,17 @@ export function createVoiceCoach(getState, escapeHtml) {
   function speakSystem(text, priority = 'normal', opts = {}) {
     const st = getState();
     if (!st.voiceEnabled && !opts.forceEnabled) return;
-    if (!text) return;
-    if (!synthSupported) return;
+    if (!text || !synthSupported) return;
     try {
-      if (priority === 'high') {
-        window.speechSynthesis.cancel();
-      } else if (window.speechSynthesis.speaking) {
-        return;
-      }
+      if (priority === 'high' || priority === 'countdown') window.speechSynthesis.cancel();
+      else if (window.speechSynthesis.speaking) return;
       const utter = new SpeechSynthesisUtterance(text);
       const voice = getSelectedVoice();
-      if (voice) {
-        utter.voice = voice;
-        utter.lang = voice.lang || 'it-IT';
-      } else {
-        utter.lang = 'it-IT';
-      }
-      const baseRate = Math.max(0.88, Math.min(1.18, Number(st.voiceRate) || 1.0));
-      utter.rate = st.voiceStyle === 'calmo' ? Math.max(0.88, baseRate - 0.04) : baseRate;
-      utter.pitch = 1.0;
+      if (voice) { utter.voice = voice; utter.lang = voice.lang || 'it-IT'; }
+      else utter.lang = 'it-IT';
+      const baseRate = Math.max(0.88, Math.min(1.2, Number(st.voiceRate) || 1.04));
+      utter.rate = st.voiceStyle === 'calmo' ? Math.max(0.9, baseRate - 0.04) : Math.min(1.22, baseRate + 0.06);
+      utter.pitch = 1.03;
       utter.volume = 1.0;
       window.speechSynthesis.speak(utter);
     } catch { /* ignore */ }
@@ -354,55 +347,69 @@ export function createVoiceCoach(getState, escapeHtml) {
 
   function preloadClip(clipId) {
     const eng = getEngine();
-    if (!preloadAudio || eng === 'system' || !clipId) return;
-    const url = `./audio/${eng}/${clipId}.mp3`;
-    if (preloadAudio.dataset.lastUrl === url) return;
-    preloadAudio.dataset.lastUrl = url;
-    try {
-      preloadAudio.src = url;
-      preloadAudio.load();
-    } catch { /* ignore */ }
+    if (eng === 'system' || !clipId) return;
+    fetchAndDecode(`./audio/${eng}/${clipId}.mp3`, /^c[123]$/.test(clipId));
   }
 
-  function playNeuralClip(clipId, captionText, priority = 'normal', opts = {}) {
+  async function playNeuralClip(clipId, captionText, priority = 'normal', opts = {}) {
     const st = getState();
     if (!st.voiceEnabled && !opts.forceEnabled) return;
     if (captionText) showCaption(captionText);
 
     const eng = getEngine();
-    if (eng === 'system' || !voiceAudio || !clipId) {
+    if (eng === 'system' || !clipId) {
       speakSystem(captionText, priority, opts);
       return;
     }
 
-    const isSpeaking = activeAudioPlaying || (!voiceAudio.paused && !voiceAudio.ended && voiceAudio.currentTime > 0);
-    if (priority !== 'high' && isSpeaking) return;
+    // Priority arbitration:
+    // - 'high' interrupts everything
+    // - 'countdown' replaces a previous 'countdown' (so 3-2-1 NEVER stops at 3!), never interrupts 'high'
+    // - 'normal' skips if anything is already playing
+    if (activePlaying) {
+      if (priority === 'normal') return;
+      if (priority === 'countdown' && activePriority === 'high') return;
+    }
+
+    const ctx = ensureAudioCtx();
+    if (!ctx) {
+      speakSystem(captionText, priority, opts);
+      return;
+    }
 
     const url = `./audio/${eng}/${clipId}.mp3`;
+    const isCountdown = /^c[123]$/.test(clipId);
+    const buffer = await fetchAndDecode(url, isCountdown);
+    if (!buffer) {
+      speakSystem(captionText, priority, opts);
+      return;
+    }
+
+    // Re-check state after async decode in case user paused/exited or a higher-priority clip started
+    if (!getState().voiceEnabled && !opts.forceEnabled) return;
+    if (activePlaying && priority === 'countdown' && activePriority === 'high') return;
+
     try {
       if (synthSupported) window.speechSynthesis.cancel();
-      voiceAudio.pause();
-      voiceAudio.muted = false;
-      voiceAudio.src = url;
-      const baseRate = Math.max(0.88, Math.min(1.18, Number(st.voiceRate) || 1.0));
-      voiceAudio.playbackRate = st.voiceStyle === 'calmo' ? Math.max(0.88, baseRate - 0.04) : baseRate;
-      if ('preservesPitch' in voiceAudio) voiceAudio.preservesPitch = true;
-      if ('webkitPreservesPitch' in voiceAudio) voiceAudio.webkitPreservesPitch = true;
-      voiceAudio.volume = 1.0;
+      stopCurrentSource();
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const baseRate = Math.max(0.88, Math.min(1.22, Number(st.voiceRate) || 1.0));
+      src.playbackRate.value = isCountdown ? 1.0 : (st.voiceStyle === 'calmo' ? Math.max(0.88, baseRate - 0.05) : baseRate);
+      src.connect(voiceGain || ctx.destination);
+      activeSource = src;
       activePriority = priority;
-      activeAudioPlaying = true;
-      const p = voiceAudio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          activeAudioPlaying = false;
+      activePlaying = true;
+      src.onended = () => {
+        if (activeSource === src) {
+          activeSource = null;
+          activePlaying = false;
           activePriority = 'none';
-          // Seamless fallback to system speech if offline & uncached or blocked
-          speakSystem(captionText, priority, opts);
-        });
-      }
+        }
+      };
+      src.start(0);
     } catch {
-      activeAudioPlaying = false;
-      activePriority = 'none';
+      stopCurrentSource();
       speakSystem(captionText, priority, opts);
     }
   }
@@ -420,7 +427,7 @@ export function createVoiceCoach(getState, escapeHtml) {
   }
 
   return {
-    supported: synthSupported || Boolean(voiceAudio),
+    supported: synthSupported || Boolean(typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined'),
     refreshVoices,
     unlockAudio,
     preloadClip,
@@ -431,24 +438,24 @@ export function createVoiceCoach(getState, escapeHtml) {
     onPrepare(ex, durationSec = 15) {
       const sname = cleanName(ex.name);
       const howTo = buildSpokenHowTo(ex, durationSec);
-      const caption = `Prossimo esercizio: ${sname}. ${normalizeForSpeech(ex.cue || howTo)}`;
+      const caption = `Prossimo esercizio: ${sname}! ${normalizeForSpeech(ex.cue || howTo)}`;
       playNeuralClip(`prep_${ex.id}`, caption, 'high');
     },
     onWorkStart(ex) {
       const style = getState().voiceStyle;
       if (style === 'essenziale') {
-        playNeuralClip('start_ess', `Via! ${cleanName(ex.name)}.`, 'high');
+        playNeuralClip('start_ess', `Via! ${cleanName(ex.name)}!`, 'high');
       } else if (style === 'calmo') {
-        playNeuralClip('start_calmo', `Inizia con calma: ${cleanName(ex.name)}. ${ex.breath}.`, 'high');
+        playNeuralClip('start_calmo', `Si parte! ${cleanName(ex.name)}. ${ex.breath}.`, 'high');
       } else {
-        playNeuralClip('start', `Via! ${cleanName(ex.name)}. ${pick(START_LINES)}`, 'high');
+        playNeuralClip('start', `Via! ${cleanName(ex.name)}! ${pick(START_LINES)}`, 'high');
       }
     },
     onHalfway(ex, stepTotal) {
       const style = getState().voiceStyle;
       const bilateral = /metà|lato/i.test(ex.cue);
       if (bilateral) {
-        playNeuralClip('switch', 'Metà tempo, cambia lato con controllo.', 'high');
+        playNeuralClip('switch', 'Metà tempo! Cambia lato subito, sempre con grinta!', 'high');
       } else if (style === 'motivante' && stepTotal >= 25) {
         playNeuralClip('halfway', pick(HALFWAY_LINES), 'normal');
       }
@@ -456,33 +463,27 @@ export function createVoiceCoach(getState, escapeHtml) {
     onRest(nextEx, durationSec = 15) {
       const sname = cleanName(nextEx.name);
       const howTo = buildSpokenHowTo(nextEx, durationSec);
-      const caption = `Prossimo esercizio: ${sname}. ${normalizeForSpeech(nextEx.cue || howTo)}`;
+      const caption = `Prossimo esercizio: ${sname}! ${normalizeForSpeech(nextEx.cue || howTo)}`;
       playNeuralClip(`prep_${nextEx.id}`, caption, 'high');
     },
     onCountdown(sec) {
       if (getState().voiceStyle === 'essenziale') return;
-      if (sec === 3) playNeuralClip('c3', 'Tre', 'normal');
-      else if (sec === 2) playNeuralClip('c2', 'Due', 'normal');
-      else if (sec === 1) playNeuralClip('c1', 'Uno', 'normal');
+      if (sec === 3) playNeuralClip('c3', 'Tre!', 'countdown');
+      else if (sec === 2) playNeuralClip('c2', 'Due!', 'countdown');
+      else if (sec === 1) playNeuralClip('c1', 'Uno!', 'countdown');
     },
     onComplete(title) {
-      playNeuralClip('complete', `Ottimo lavoro, hai completato ${title}! ${pick(DONE_LINES)}`, 'high');
+      playNeuralClip('complete', `Grandissimo! Hai completato ${title}! ${pick(DONE_LINES)}`, 'high');
     },
     onTest() {
       const eng = getEngine();
       const txt = eng === 'isabella'
-        ? 'Ciao! Sono la tua coach vocale. Spalle sciolte, respiro regolare e pronti per un grande allenamento di golf!'
-        : 'Ciao! Sono il tuo coach vocale. Spalle sciolte, respiro regolare e pronti per un grande allenamento di golf!';
+        ? 'Andiamo! Sono Isabella, la tua coach! Spalle basse, centro di ferro e massima energia per far volare il tuo swing!'
+        : 'Andiamo! Sono Diego, il tuo coach! Spalle basse, centro di ferro e massima energia per far volare il tuo swing!';
       playNeuralClip('test', txt, 'high', { forceEnabled: true });
     },
-    onPause() {
-      playNeuralClip('pause', 'In pausa.', 'high');
-    },
-    onResume() {
-      playNeuralClip('resume', 'Si riparte!', 'high');
-    },
-    onVoiceActivated() {
-      playNeuralClip('voice_on', 'Voce guida attiva! Pronto a dare il massimo.', 'high', { forceEnabled: true });
-    }
+    onPause() { playNeuralClip('pause', 'Stop, in pausa!', 'high'); },
+    onResume() { playNeuralClip('resume', 'Forza, si riparte!', 'high'); },
+    onVoiceActivated() { playNeuralClip('voice_on', 'Voce coach attiva! Carica massima!', 'high', { forceEnabled: true }); }
   };
 }
