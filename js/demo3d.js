@@ -1054,8 +1054,9 @@ class SceneController {
   render(exId, tSec, labelEl) {
     const phase = applyExercisePose(this.rig, exId, tSec);
     const floorSet = new Set(['open_book','thread_needle','cat_cow','bird_dog','dead_bug','side_plank','glute_bridge_single','figure_four','spinal_twist','child_pose','scorpion_stretch','hip_9090','superman_ytw','pushup','shoulder_taps','russian_twist','bicycle_crunch']);
-    const desiredY = floorSet.has(exId) ? 0.38 : 0.94;
-    const desiredDist = floorSet.has(exId) ? 3.25 : 3.72;
+    const isFloor = floorSet.has(exId);
+    const desiredY = exId === 'jump_squat' ? 1.08 : (isFloor ? 0.38 : 0.96);
+    const desiredDist = exId === 'jump_squat' ? 4.62 : (isFloor ? 3.30 : 4.12);
     if (this.lastExId !== exId) {
       this.targetY = desiredY;
       this.dist = desiredDist;

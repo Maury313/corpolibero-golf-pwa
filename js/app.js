@@ -200,7 +200,17 @@ function initPwaInstall() {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshed = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshed) {
+        refreshed = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => { reg.update().catch(() => {}); })
+      .catch(() => {});
   }
 }
 
@@ -363,7 +373,7 @@ function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
     if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
     canvasEl.classList.remove('hidden');
     const gl = isWebGLAvailable();
-    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D LIVE' : 'LIVE LOOP';
+    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D · v10' : '2D · v10';
     setCredit(gl ? 'Modello 3D interattivo: trascina per ruotare 360° o usa i tasti 3/4, Fronte e Lato.' : (navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : ''));
   }
   updateVideoModeButtons();

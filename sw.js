@@ -1,4 +1,5 @@
-const CACHE_NAME = 'corpolibero-golf-v9';
+// CorpoLibero Golf PWA — Service Worker v10 (Network-First App Shell + Cache-First Audio/Vendor)
+const CACHE_NAME = 'corpolibero-golf-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -40,33 +41,42 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Let external requests (e.g., YouTube embeds or external MP4s) go directly to network
   if (url.origin !== self.location.origin) return;
 
-  const isAudio = url.pathname.endsWith('.mp3');
+  const p = url.pathname;
+  const isAudio = p.endsWith('.mp3');
+  const isStaticAsset = isAudio || p.includes('/vendor/') || p.includes('/icons/');
 
+  // Cache-first for heavy immutable assets (neural MP3s, Three.js bundle, icons)
+  if (isStaticAsset) {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        }).catch(() => isAudio ? new Response('', { status: 404 }) : new Response('', { status: 503 }));
+      })
+    );
+    return;
+  }
+
+  // Network-first for HTML, CSS, JS, manifest so phones ALWAYS get the latest UI immediately!
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) {
-        if (!isAudio) {
-          // Refresh app shell assets in background for freshness
-          fetch(req)
-            .then((res) => {
-              if (res && res.status === 200 && res.type === 'basic') {
-                caches.open(CACHE_NAME).then((cache) => cache.put(req, res.clone()));
-              }
-            })
-            .catch(() => {});
-        }
-        return cached;
-      }
-      return fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => isAudio ? new Response('', { status: 404 }) : caches.match('./index.html'));
-    })
+      })
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true })
+          .then((cached) => cached || caches.match('./index.html'))
+      )
   );
 });
