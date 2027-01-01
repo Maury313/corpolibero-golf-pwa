@@ -20,7 +20,9 @@ export const CATEGORY_LABELS = {
         easy: 'Riduci l\'ampiezza concentrandoti sulla stabilità dei fianchi',
         lowImpact: true,
         standing: true,
-        svgType: 'twist'
+        svgType: 'twist',
+        defaultVideoId: 'UUf4lRUf1FY',
+        videoAuthor: 'mygolfinstructor'
       },
       {
         id: 'open_book',
@@ -32,7 +34,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira mentre apri il petto verso il pavimento',
         easy: 'Metti un cuscino sotto il ginocchio o ruota fino a dove non tiri',
         lowImpact: true,
-        svgType: 'openbook'
+        svgType: 'openbook',
+        defaultVideoId: 'h6DUZA0iupM',
+        videoAuthor: 'FitGolf'
       },
       {
         id: 'thread_needle',
@@ -44,7 +48,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira entrando sotto, inspira aprendo in alto',
         easy: 'Non appoggiare la testa a terra, riduci la rotazione',
         lowImpact: true,
-        svgType: 'catcow'
+        svgType: 'catcow',
+        defaultVideoId: 'SkQhKf74nZk',
+        videoAuthor: 'Hinge Health'
       },
       {
         id: 'cat_cow',
@@ -56,7 +62,9 @@ export const CATEGORY_LABELS = {
         breath: 'Inspira inarcando, espira curvando',
         easy: 'Movimento piccolo e fluido senza mai forzare il collo',
         lowImpact: true,
-        svgType: 'catcow'
+        svgType: 'catcow',
+        defaultVideoId: 'vuyUwtHl694',
+        videoAuthor: 'California Department of Public Health'
       },
       {
         id: 'lunge_twist',
@@ -69,7 +77,9 @@ export const CATEGORY_LABELS = {
         easy: 'Fai un passo più corto o appoggia il ginocchio posteriore a terra',
         lowImpact: true,
         standing: true,
-        svgType: 'lunge'
+        svgType: 'lunge',
+        defaultVideoId: 'LrIE5onzj68',
+        videoAuthor: 'STRONG ATHLETE'
       },
       {
         id: 'spinal_twist',
@@ -81,7 +91,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espirazioni lunghe per rilassare i fianchi',
         easy: 'Appoggia un cuscino sotto le ginocchia piegate',
         lowImpact: true,
-        svgType: 'twist_floor'
+        svgType: 'twist_floor',
+        defaultVideoId: 'hZduN8rruKM',
+        videoAuthor: 'YogaRenew'
       },
 
       /* --- ANCHE & BACINO --- */
@@ -96,7 +108,9 @@ export const CATEGORY_LABELS = {
         easy: 'Eseguilo appoggiando la schiena al muro per sentire meglio il movimento',
         lowImpact: true,
         standing: true,
-        svgType: 'pelvic'
+        svgType: 'pelvic',
+        defaultVideoId: 'SU-MQnnP4Ts',
+        videoAuthor: 'TPI - Titleist Performance Institute'
       },
       {
         id: 'hip_9090',
@@ -108,7 +122,9 @@ export const CATEGORY_LABELS = {
         breath: 'Respiro lento mentre accompagni le ginocchia',
         easy: 'Appoggia le mani dietro la schiena per sostenerti meglio',
         lowImpact: true,
-        svgType: 'hip90'
+        svgType: 'hip90',
+        defaultVideoId: 'm51AZSXMvEA',
+        videoAuthor: 'The Active Life'
       },
       {
         id: 'figure_four',
@@ -120,7 +136,9 @@ export const CATEGORY_LABELS = {
         breath: 'Inspira profondo, espira lasciando cedere l\'anca',
         easy: 'Tieni il piede sinistro fermo a terra e spingi solo leggermente il ginocchio destro',
         lowImpact: true,
-        svgType: 'bridge'
+        svgType: 'bridge',
+        defaultVideoId: '2VE_NLcNMvQ',
+        videoAuthor: 'AskDoctorJo'
       },
       {
         id: 'hip_circles',
@@ -133,7 +151,9 @@ export const CATEGORY_LABELS = {
         easy: 'Sfiora un muro o una sedia con una mano per l\'equilibrio',
         lowImpact: true,
         standing: true,
-        svgType: 'bob_stand'
+        svgType: 'bob_stand',
+        defaultVideoId: 'JYqLwajOGjI',
+        videoAuthor: 'Runna'
       },
       {
         id: 'child_pose',
@@ -145,7 +165,9 @@ export const CATEGORY_LABELS = {
         breath: 'Respiri ampi espandendo le costole laterali',
         easy: 'Tieni le mani al centro con ginocchia più larghe',
         lowImpact: true,
-        svgType: 'childpose'
+        svgType: 'childpose',
+        defaultVideoId: 'YTAwpiX2Dsg',
+        videoAuthor: 'Power Plant Gym'
       },
 
       /* --- CORE & STABILITÀ --- */
@@ -159,7 +181,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira mentre stendi gli arti, inspira tornando',
         easy: 'Stendi solo una gamba alla volta tenendo le braccia ferme',
         lowImpact: true,
-        svgType: 'deadbug'
+        svgType: 'deadbug',
+        defaultVideoId: 'bxn9FBrt4-A',
+        videoAuthor: 'National Academy of Sports Medicine (NASM)'
       },
       {
         id: 'bird_dog',
@@ -171,7 +195,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira allungando, inspira rientrando',
         easy: 'Stendi solo la gamba mantenendo entrambe le mani a terra',
         lowImpact: true,
-        svgType: 'birddog'
+        svgType: 'birddog',
+        defaultVideoId: 'xEDnlOxeJH4',
+        videoAuthor: 'Hinge Health'
       },
       {
         id: 'side_plank',
@@ -183,7 +209,9 @@ export const CATEGORY_LABELS = {
         breath: 'Respiro corto ma fluido, non trattenere il fiato',
         easy: 'Piega il ginocchio inferiore appoggiandolo a terra',
         lowImpact: true,
-        svgType: 'plank'
+        svgType: 'plank',
+        defaultVideoId: 'iNbH7_edNI8',
+        videoAuthor: 'Runna'
       },
       {
         id: 'shoulder_taps',
@@ -195,7 +223,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira ad ogni tocco di spalla',
         easy: 'Eseguilo appoggiando le ginocchia a terra',
         lowImpact: true,
-        svgType: 'pushup'
+        svgType: 'pushup',
+        defaultVideoId: 'gKA5LBy7WAI',
+        videoAuthor: 'Wellen'
       },
       {
         id: 'russian_twist',
@@ -207,7 +237,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira su ogni torsione laterale',
         easy: 'Tieni il busto più verticale e riduci la rotazione',
         lowImpact: true,
-        svgType: 'crunch'
+        svgType: 'crunch',
+        defaultVideoId: 'IJDOoVyVjhc',
+        videoAuthor: 'Runna'
       },
       {
         id: 'bicycle_crunch',
@@ -219,7 +251,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira ad ogni incrocio spalla-ginocchio',
         easy: 'Tieni un piede fermo a terra tra una ripetizione e l\'altra',
         lowImpact: true,
-        svgType: 'crunch'
+        svgType: 'crunch',
+        defaultVideoId: 'eqg47ZuGZXQ',
+        videoAuthor: 'UCLA Health'
       },
 
       /* --- GAMBE & EQUILIBRIO --- */
@@ -234,7 +268,9 @@ export const CATEGORY_LABELS = {
         easy: 'Sfiora terra con la punta del piede posteriore o appoggia una mano al muro',
         lowImpact: true,
         standing: true,
-        svgType: 'hinge'
+        svgType: 'hinge',
+        defaultVideoId: 'DPFnfAUCvTA',
+        videoAuthor: 'Horton Barbell'
       },
       {
         id: 'stork_turn',
@@ -247,7 +283,9 @@ export const CATEGORY_LABELS = {
         easy: 'Tieni il piede libero appena sollevato vicino alla caviglia',
         lowImpact: true,
         standing: true,
-        svgType: 'twist'
+        svgType: 'twist',
+        defaultVideoId: '0j3oUwI59e8',
+        videoAuthor: 'Aussie Golf Pros'
       },
       {
         id: 'glute_bridge_single',
@@ -259,7 +297,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira salendo, inspira scendendo',
         easy: 'Mantieni entrambi i piedi ben appoggiati a terra',
         lowImpact: true,
-        svgType: 'bridge'
+        svgType: 'bridge',
+        defaultVideoId: 'OUgsJ8-Vi0E',
+        videoAuthor: 'Airrosti Rehab Centers'
       },
       {
         id: 'squat',
@@ -272,7 +312,9 @@ export const CATEGORY_LABELS = {
         easy: 'Scendi di meno o esegui sedendoti e rialzandoti',
         lowImpact: true,
         standing: true,
-        svgType: 'squat'
+        svgType: 'squat',
+        defaultVideoId: 'P-yaD24bUE8',
+        videoAuthor: 'Runna'
       },
       {
         id: 'calf_raise',
@@ -285,7 +327,9 @@ export const CATEGORY_LABELS = {
         easy: 'Usa una parete come leggero sostegno di equilibrio',
         lowImpact: true,
         standing: true,
-        svgType: 'bob_stand'
+        svgType: 'bob_stand',
+        defaultVideoId: 'k8ipHzKeAkQ',
+        videoAuthor: 'Children\'s Hospital Colorado'
       },
 
       /* --- SPALLE & POLSI --- */
@@ -300,7 +344,9 @@ export const CATEGORY_LABELS = {
         easy: 'Avanza leggermente i piedi dal muro per stare comodo',
         lowImpact: true,
         standing: true,
-        svgType: 'wallangel'
+        svgType: 'wallangel',
+        defaultVideoId: 'cvx06snMQ3A',
+        videoAuthor: 'Rehab My Patient'
       },
       {
         id: 'wrist_mobility',
@@ -313,7 +359,9 @@ export const CATEGORY_LABELS = {
         easy: 'Tira le dita con delicatezza senza mai arrivare al dolore',
         lowImpact: true,
         standing: true,
-        svgType: 'wrist'
+        svgType: 'wrist',
+        defaultVideoId: 'CzT3oE7DgWM',
+        videoAuthor: 'AskDoctorJo'
       },
       {
         id: 'superman_ytw',
@@ -325,7 +373,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira sollevando le scapole, inspira rilasciando',
         easy: 'Tieni il petto appoggiato a terra e muovi solo le braccia',
         lowImpact: true,
-        svgType: 'superman'
+        svgType: 'superman',
+        defaultVideoId: 'QdGTI4Lshg4',
+        videoAuthor: 'The Active Life'
       },
       {
         id: 'pushup',
@@ -337,7 +387,9 @@ export const CATEGORY_LABELS = {
         breath: 'Inspira scendendo, espira spingendo su',
         easy: 'Appoggia le ginocchia a terra oppure esegui contro il muro',
         lowImpact: true,
-        svgType: 'pushup'
+        svgType: 'pushup',
+        defaultVideoId: 'IODxDxX7oi4',
+        videoAuthor: 'Calisthenicmovement'
       },
       {
         id: 'breathing',
@@ -350,7 +402,9 @@ export const CATEGORY_LABELS = {
         easy: 'Adatta il ritmo al tuo respiro naturale senza sforzo',
         lowImpact: true,
         standing: true,
-        svgType: 'breathe'
+        svgType: 'breathe',
+        defaultVideoId: 'NlAXoeJlOpQ',
+        videoAuthor: 'Pocket Breath Coach - Luke Horton'
       },
 
       /* --- NUOVI: ELASTICITÀ TRONCO, COLLO, GRIP & DISTANZA ESPLOSIVA --- */
@@ -365,7 +419,9 @@ export const CATEGORY_LABELS = {
         easy: 'Tieni la mano opposta sul fianco come supporto e riduci l\'inclinazione',
         lowImpact: true,
         standing: true,
-        svgType: 'twist'
+        svgType: 'twist',
+        defaultVideoId: 'wY9nQ-yfRwo',
+        videoAuthor: 'Runna'
       },
       {
         id: 'scorpion_stretch',
@@ -377,7 +433,9 @@ export const CATEGORY_LABELS = {
         breath: 'Espira lentamente ad ogni apertura dell\'anca',
         easy: 'Piega il ginocchio di più e fermati appena senti tensione dolce',
         lowImpact: true,
-        svgType: 'twist_floor'
+        svgType: 'twist_floor',
+        defaultVideoId: 'kE41NgCDjpE',
+        videoAuthor: 'Sports Chiropractic'
       },
       {
         id: 'neck_rotation',
@@ -390,7 +448,9 @@ export const CATEGORY_LABELS = {
         easy: 'Fai una pausa di 1 secondo al centro prima di cambiare direzione',
         lowImpact: true,
         standing: true,
-        svgType: 'bob_stand'
+        svgType: 'bob_stand',
+        defaultVideoId: 'dCdK822nH7E',
+        videoAuthor: 'Dr. Kristie Ennis'
       },
       {
         id: 'grip_endurance',
@@ -403,7 +463,9 @@ export const CATEGORY_LABELS = {
         easy: 'Piega leggermente i gomiti tenendo gli avambracci comodi',
         lowImpact: true,
         standing: true,
-        svgType: 'wrist'
+        svgType: 'wrist',
+        defaultVideoId: 'CLjtSyuE11I',
+        videoAuthor: 'Dr Levi Harrison'
       },
       {
         id: 'speed_swings',
@@ -418,7 +480,9 @@ export const CATEGORY_LABELS = {
         lowImpact: true,
         standing: true,
         explosive: true,
-        svgType: 'twist'
+        svgType: 'twist',
+        defaultVideoId: 'zIfEgvQJL4k',
+        videoAuthor: 'Coach Lockey'
       },
       {
         id: 'jump_squat',
@@ -433,7 +497,9 @@ export const CATEGORY_LABELS = {
         lowImpact: false,
         standing: true,
         explosive: true,
-        svgType: 'squat'
+        svgType: 'squat',
+        defaultVideoId: 'Azl5tkCzDcc',
+        videoAuthor: 'LivestrongWoman'
       },
       {
         id: 'skater_hops',
@@ -448,7 +514,9 @@ export const CATEGORY_LABELS = {
         lowImpact: false,
         standing: true,
         explosive: true,
-        svgType: 'lunge'
+        svgType: 'lunge',
+        defaultVideoId: 'gS4F_YrwZVs',
+        videoAuthor: 'Mike Dewar | J2FIT Strength & Conditioning'
       },
       {
         id: 'split_drive',
@@ -463,7 +531,9 @@ export const CATEGORY_LABELS = {
         lowImpact: true,
         standing: true,
         explosive: true,
-        svgType: 'lunge'
+        svgType: 'lunge',
+        defaultVideoId: 'GBX5ce_EcXM',
+        videoAuthor: 'Advantage Physiotherapy Ltd'
       }
     ];
 
@@ -612,6 +682,9 @@ export const CATEGORY_LABELS = {
     };
 
 export function getYoutubeTutorialUrl(ex) {
+  if (ex && ex.defaultVideoId) {
+    return `https://www.youtube.com/watch?v=${ex.defaultVideoId}`;
+  }
   const q = encodeURIComponent(`${ex.name} esercizio golf tutorial`);
   return `https://www.youtube.com/results?search_query=${q}`;
 }

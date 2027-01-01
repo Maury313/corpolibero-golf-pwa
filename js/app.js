@@ -52,6 +52,7 @@ function loadState() {
         selectedGoals: validGoals.length > 0 ? validGoals : defaultGoals,
         showPlan: p.showPlan !== undefined ? Boolean(p.showPlan) : true,
         onboarded: Boolean(p.onboarded),
+        preferRealVideo: p.preferRealVideo !== undefined ? Boolean(p.preferRealVideo) : true,
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -72,6 +73,7 @@ function loadState() {
     selectedGoals: defaultGoals,
     showPlan: true,
     onboarded: false,
+    preferRealVideo: true,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -268,43 +270,85 @@ function updateGreeting() {
 /* =====================================================================
    VIDEO VISUAL SYNC (IndexedDB Blob MP4 > Pasted YouTube/MP4 URL > Live 60fps Canvas)
    ===================================================================== */
+function updateVideoModeButtons() {
+  const label = state.preferRealVideo ? 'Demo animata' : 'Video reale';
+  const pBtn = document.getElementById('toggleVideoModeBtn');
+  const dBtn = document.getElementById('detailVideoModeBtn');
+  if (pBtn) pBtn.textContent = label;
+  if (dBtn) dBtn.textContent = label;
+  const speedBtn = document.getElementById('demoSpeedBtn');
+  const pauseBtn = document.getElementById('demoVideoPlayBtn');
+  const showCanvasControls = !state.preferRealVideo || !navigator.onLine;
+  if (speedBtn) speedBtn.classList.toggle('hidden', !showCanvasControls && !customVideoUrls[player.steps[player.index]?.exercise?.id]);
+  if (pauseBtn) pauseBtn.classList.toggle('hidden', !showCanvasControls && !customVideoUrls[player.steps[player.index]?.exercise?.id]);
+}
+
 function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
   if (!ex) return;
   if (ytLinkEl) ytLinkEl.href = getYoutubeTutorialUrl(ex);
 
+  const creditEl = modeBadgeEl ? document.getElementById('playerVideoCredit') : document.getElementById('detailVideoCredit');
   const blobUrl = customVideoUrls[ex.id];
   const savedUrl = state.videoLinks[ex.id];
-  const parsed = savedUrl ? parseEmbedVideoUrl(savedUrl) : null;
+  const parsedCustom = savedUrl ? parseEmbedVideoUrl(savedUrl) : null;
+  const builtinUrl = (state.preferRealVideo && navigator.onLine !== false && ex.defaultVideoId)
+    ? `https://www.youtube-nocookie.com/embed/${ex.defaultVideoId}?rel=0&playsinline=1&modestbranding=1`
+    : null;
 
-  // Hide all first
-  canvasEl.classList.add('hidden');
-  videoEl.classList.add('hidden');
-  videoEl.pause();
-  if (iframeEl) {
-    iframeEl.classList.add('hidden');
-    iframeEl.src = 'about:blank';
-  }
+  const setCredit = (msg) => {
+    if (!creditEl) return;
+    if (msg) {
+      creditEl.textContent = msg;
+      creditEl.classList.remove('hidden');
+    } else {
+      creditEl.textContent = '';
+      creditEl.classList.add('hidden');
+    }
+  };
 
   if (blobUrl) {
+    if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
+    canvasEl.classList.add('hidden');
     if (videoEl.src !== blobUrl) videoEl.src = blobUrl;
     videoEl.playbackRate = demoState.speed;
     videoEl.classList.remove('hidden');
     videoEl.play().catch(() => {});
     if (modeBadgeEl) modeBadgeEl.textContent = 'MP4 OFFLINE';
-  } else if (parsed && parsed.kind === 'video') {
-    if (videoEl.src !== parsed.src) videoEl.src = parsed.src;
+    setCredit('Video personale salvato offline sul dispositivo.');
+  } else if (parsedCustom && parsedCustom.kind === 'video') {
+    if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
+    canvasEl.classList.add('hidden');
+    if (videoEl.src !== parsedCustom.src) videoEl.src = parsedCustom.src;
     videoEl.playbackRate = demoState.speed;
     videoEl.classList.remove('hidden');
     videoEl.play().catch(() => {});
     if (modeBadgeEl) modeBadgeEl.textContent = 'VIDEO URL';
-  } else if (parsed && parsed.kind === 'iframe' && iframeEl) {
-    iframeEl.src = parsed.src;
+    setCredit('Video personalizzato da URL diretto.');
+  } else if (parsedCustom && parsedCustom.kind === 'iframe' && iframeEl) {
+    videoEl.pause();
+    videoEl.classList.add('hidden');
+    canvasEl.classList.add('hidden');
+    if (iframeEl.src !== parsedCustom.src) iframeEl.src = parsedCustom.src;
     iframeEl.classList.remove('hidden');
     if (modeBadgeEl) modeBadgeEl.textContent = 'YOUTUBE';
+    setCredit('Video personalizzato da YouTube.');
+  } else if (builtinUrl && iframeEl) {
+    videoEl.pause();
+    videoEl.classList.add('hidden');
+    canvasEl.classList.add('hidden');
+    if (iframeEl.src !== builtinUrl) iframeEl.src = builtinUrl;
+    iframeEl.classList.remove('hidden');
+    if (modeBadgeEl) modeBadgeEl.textContent = 'VIDEO REALE';
+    setCredit(ex.videoAuthor ? `Video reale: ${ex.videoAuthor} (YouTube)` : 'Video dimostrativo reale (YouTube)');
   } else {
+    videoEl.pause();
+    videoEl.classList.add('hidden');
+    if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
     canvasEl.classList.remove('hidden');
     if (modeBadgeEl) modeBadgeEl.textContent = 'LIVE LOOP';
+    setCredit(navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : '');
   }
+  updateVideoModeButtons();
 }
 
 /* =====================================================================
@@ -592,7 +636,7 @@ function renderExercises() {
             <span class="text-xs font-medium text-primary">${CATEGORY_LABELS[ex.category]}</span>
             ${ex.standing ? `<span class="text-xs muted">· In piedi</span>` : ''}
             ${ex.explosive ? `<span class="text-xs text-warning font-medium">· Esplosivo</span>` : ''}
-            ${hasVideo ? `<span class="badge badge-success" style="padding:1px 6px;">Video</span>` : ''}
+            ${hasVideo ? `<span class="badge badge-success" style="padding:1px 6px;">Mio video</span>` : ''}
           </div>
           <h3 class="text-sm font-semibold truncate">${escapeHtml(ex.name)}</h3>
           <p class="text-xs muted truncate">${escapeHtml(ex.target)}</p>
@@ -1198,6 +1242,24 @@ function bindEvents() {
     ensureDemoLoop();
     renderExercises();
   });
+
+  function toggleVideoMode() {
+    state.preferRealVideo = !state.preferRealVideo;
+    saveState();
+    const step = player.active ? player.steps[player.index] : null;
+    if (step) {
+      syncVisual(step.exercise, document.getElementById('playerDemoCanvas'), document.getElementById('playerCustomVideo'), document.getElementById('playerCustomIframe'), document.getElementById('playerYoutubeLink'), document.getElementById('demoModeBadge'));
+      ensureDemoLoop();
+    }
+    if (currentDetailExId && !document.getElementById('exDetailModal').classList.contains('hidden')) {
+      const ex = EX_MAP[currentDetailExId];
+      syncVisual(ex, document.getElementById('exDetailCanvas'), document.getElementById('exDetailVideo'), document.getElementById('exDetailIframe'), document.getElementById('detailYoutubeLink'), null);
+      ensureDemoLoop();
+    }
+    updateVideoModeButtons();
+  }
+  document.getElementById('toggleVideoModeBtn').addEventListener('click', toggleVideoMode);
+  document.getElementById('detailVideoModeBtn').addEventListener('click', toggleVideoMode);
 
   document.getElementById('demoSpeedBtn').addEventListener('click', e => {
     demoState.speed = demoState.speed === 1.0 ? 0.5 : 1.0;

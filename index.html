@@ -101,7 +101,7 @@
             <p id="greetingLabel" class="text-xs font-medium text-primary">Buongiorno · Zero attrezzi</p>
             <h1 class="hero-title">Allena elasticità, potenza e stabilità per il golf</h1>
             <p class="hero-desc">
-              35 esercizi specifici in 9 serie guidate con voce motivante, dimostrazioni animate 60fps e supporto per i tuoi video MP4 salvati offline.
+              35 esercizi specifici in 9 serie guidate con <strong>video reali</strong> (TPI, fisioterapisti e coach), voce motivante in italiano e loop animato offline.
             </p>
           </div>
           <div class="hero-cta">
@@ -437,8 +437,12 @@
               <input id="detailVideoUpload" type="file" accept="video/*" class="hidden" />
               <button id="detailVideoRemoveBtn" type="button" class="text-xs text-error font-medium hidden">Rimuovi</button>
             </div>
-            <a id="detailYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Tutorial YouTube ↗</a>
+            <div class="flex-row">
+              <button id="detailVideoModeBtn" type="button" class="btn btn-soft btn-sm" style="padding:4px 9px;">Demo animata</button>
+              <a id="detailYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Apri su YouTube ↗</a>
+            </div>
           </div>
+          <p id="detailVideoCredit" class="text-xs muted hidden" style="padding:0 12px 8px;background:var(--card);"></p>
         </div>
 
         <div class="field">
@@ -606,15 +610,17 @@
           </div>
           <div class="demo-controls">
             <div class="flex-row">
+              <button id="toggleVideoModeBtn" type="button" class="btn btn-soft btn-sm" style="padding:4px 9px;">Demo animata</button>
               <button id="demoSpeedBtn" type="button" class="btn btn-outline btn-sm tabular" style="padding:4px 9px;">1×</button>
               <button id="demoVideoPlayBtn" type="button" class="btn btn-outline btn-sm" style="padding:4px 9px;">Ferma demo</button>
             </div>
             <div class="flex-row">
               <label for="playerVideoUpload" class="btn btn-outline btn-sm" style="padding:4px 9px;cursor:pointer;">Usa tuo MP4</label>
               <input id="playerVideoUpload" type="file" accept="video/*" class="hidden" />
-              <a id="playerYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Video YouTube ↗</a>
+              <a id="playerYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium">Apri su YouTube ↗</a>
             </div>
           </div>
+          <p id="playerVideoCredit" class="text-xs muted hidden" style="padding:0 12px 8px;background:var(--card);"></p>
         </div>
 
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
