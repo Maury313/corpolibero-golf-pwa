@@ -213,7 +213,9 @@ function estimateRoutineMinutes(r, roundsOverride) {
   const t = getRoutineTiming(r);
   const rounds = roundsOverride || t.rounds;
   const steps = r.exercises.length * rounds;
-  return Math.max(1, Math.round((5 + steps * t.work + Math.max(0, steps - 1) * t.rest) / 60));
+  const prepDur = state.voiceEnabled ? 12 : 5;
+  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
+  return Math.max(1, Math.round((prepDur + steps * t.work + Math.max(0, steps - 1) * restDur) / 60));
 }
 
 function dateKey(d = new Date()) {
@@ -586,7 +588,8 @@ function renderPreviewContent() {
   document.getElementById('previewTitle').textContent = r.title;
   document.getElementById('previewDesc').textContent = r.description;
   document.getElementById('previewRoundsVal').textContent = previewRounds;
-  document.getElementById('previewMetaSummary').textContent = `${estimateRoutineMinutes(r, previewRounds)} min · ${t.work}s / ${t.rest}s`;
+  const effectiveRest = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
+  document.getElementById('previewMetaSummary').textContent = `${estimateRoutineMinutes(r, previewRounds)} min · ${t.work}s / ${effectiveRest}s`;
   document.getElementById('deleteCustomRoutineBtn').classList.toggle('hidden', !r.isCustom);
 
   document.getElementById('previewExerciseList').innerHTML = r.exercises.map((id, i) => {
@@ -829,16 +832,18 @@ function renderProgress() {
    ===================================================================== */
 function buildWorkoutSteps(routine, rounds) {
   const t = getRoutineTiming(routine);
-  const steps = [{ phase: 'prepare', duration: 5, exercise: resolveExercise(routine.exercises[0]), label: 'Preparati' }];
+  const prepDur = state.voiceEnabled ? 12 : 5;
+  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
+  const steps = [{ phase: 'prepare', duration: prepDur, exercise: resolveExercise(routine.exercises[0]), label: 'Preparati' }];
   for (let r = 1; r <= rounds; r++) {
     routine.exercises.forEach((id, i) => {
       const ex = resolveExercise(id);
       if (!ex) return;
       steps.push({ phase: 'work', duration: t.work, exercise: ex, label: `Giro ${r}/${rounds} · Esercizio ${i + 1}/${routine.exercises.length}` });
       const last = r === rounds && i === routine.exercises.length - 1;
-      if (!last && t.rest > 0) {
+      if (!last && restDur > 0) {
         const nextId = i + 1 < routine.exercises.length ? routine.exercises[i + 1] : routine.exercises[0];
-        steps.push({ phase: 'rest', duration: t.rest, exercise: resolveExercise(nextId), label: 'Recupero' });
+        steps.push({ phase: 'rest', duration: restDur, exercise: resolveExercise(nextId), label: 'Recupero' });
       }
     });
   }
@@ -894,9 +899,9 @@ function loadStep(idx) {
   player.remaining = step.duration;
   player.stepTotal = step.duration;
   player.halfwayChimed = false;
-  if (step.phase === 'prepare') coach.onPrepare(step.exercise);
+  if (step.phase === 'prepare') coach.onPrepare(step.exercise, step.duration);
   if (step.phase === 'work') { chimeWorkStart(state.audio); coach.onWorkStart(step.exercise); }
-  if (step.phase === 'rest') { chimeRestStart(state.audio); coach.onRest(step.exercise); }
+  if (step.phase === 'rest') { chimeRestStart(state.audio); coach.onRest(step.exercise, step.duration); }
   renderPlayerUI();
 }
 
@@ -927,9 +932,11 @@ function renderPlayerUI() {
   document.getElementById('playerStepProgress').textContent =
     step.phase === 'work' ? step.label : `${step.label} · Prossimo: ${step.exercise.name}`;
   document.getElementById('playerExName').textContent =
-    step.phase === 'rest' ? `Respira · ${step.exercise.name}` : step.exercise.name;
+    step.phase === 'rest' ? `Prossimo: ${step.exercise.name}` : step.exercise.name;
   document.getElementById('playerExTarget').textContent =
-    `${CATEGORY_LABELS[step.exercise.category]} · ${step.exercise.target}${step.phase !== 'rest' && step.exercise.repsHint ? ` · ${step.exercise.repsHint}` : ''}`;
+    step.phase === 'rest'
+      ? `Recupero · Prepara il movimento · ${CATEGORY_LABELS[step.exercise.category]} · ${step.exercise.target}`
+      : `${CATEGORY_LABELS[step.exercise.category]} · ${step.exercise.target}${step.exercise.repsHint ? ` · ${step.exercise.repsHint}` : ''}`;
 
   demoState.currentPlayerId = step.exercise.id;
   demoState.currentPlayerType = step.exercise.svgType;
@@ -945,7 +952,7 @@ function renderPlayerUI() {
   ensureDemoLoop();
 
   document.getElementById('playerExCue').textContent =
-    step.phase === 'rest' ? 'Rilassa spalle e polsi, respira profondo e preparati al prossimo movimento.' : step.exercise.cue;
+    step.phase === 'rest' ? `Come eseguirlo: ${step.exercise.cue}` : step.exercise.cue;
   document.getElementById('playerExGolf').textContent = `Golf: ${step.exercise.golf}`;
   document.getElementById('playerExBreath').textContent = `Respiro: ${step.exercise.breath}`;
   document.getElementById('playerExEasy').textContent = `Più facile: ${step.exercise.easy}`;

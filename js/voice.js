@@ -173,7 +173,41 @@ export function createVoiceCoach(getState, escapeHtml) {
     if (!el) return;
     el.textContent = text;
     clearTimeout(captionTimer);
-    captionTimer = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 5000);
+    const holdMs = Math.max(5000, Math.min(11000, (text || '').length * 75));
+    captionTimer = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, holdMs);
+  }
+
+  function normalizeForSpeech(text) {
+    return String(text || '')
+      .replace(/(\d+)\s*°/g, '$1 gradi')
+      .replace(/\b1\s*s\b/gi, 'un secondo')
+      .replace(/\b(\d+)\s*s\b/gi, '$1 secondi')
+      .replace(/[«»"“”]/g, ' ')
+      .replace(/(^|\s)'|'(\s|$)/g, '$1$2')
+      .replace(/\s*\([^)]*\)/g, '') // remove terse parentheticals for smoother listening
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function buildSpokenHowTo(ex, durationSec = 15) {
+    const clean = normalizeForSpeech(ex && ex.cue ? ex.cue : '');
+    if (!clean) return '';
+    // Keep pace comfortable inside the rest/prepare countdown window
+    const maxWords = durationSec <= 10 ? 19 : durationSec <= 14 ? 26 : durationSec <= 18 ? 36 : 50;
+    const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const out = [];
+    let words = 0;
+    for (const s of sentences) {
+      const w = s.split(/\s+/).length;
+      if (out.length === 0 || words + w <= maxWords) {
+        out.push(s);
+        words += w;
+      } else {
+        break;
+      }
+    }
+    return out.join(' ');
   }
 
   function stop() {
@@ -217,11 +251,17 @@ export function createVoiceCoach(getState, escapeHtml) {
     refreshVoices,
     stop,
     speak,
-    onPrepare(ex) {
+    buildSpokenHowTo,
+    onPrepare(ex, durationSec = 12) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Preparati, ${ex.name}.`, 'high');
-      else if (style === 'calmo') speak(`Preparati con calma per ${ex.name}. Prendi postura e respira.`, 'high');
-      else speak(pick(PREPARE_LINES)(ex.name), 'high');
+      const howTo = buildSpokenHowTo(ex, durationSec);
+      if (style === 'essenziale') {
+        speak(`Preparati, ${ex.name}. ${howTo}`, 'high');
+      } else if (style === 'calmo') {
+        speak(`Preparati con calma per ${ex.name}. ${howTo}`, 'high');
+      } else {
+        speak(`Ci siamo, primo esercizio: ${ex.name}. ${howTo}`, 'high');
+      }
     },
     onWorkStart(ex) {
       const style = getState().voiceStyle;
@@ -238,11 +278,16 @@ export function createVoiceCoach(getState, escapeHtml) {
         speak(pick(HALFWAY_LINES), 'normal');
       }
     },
-    onRest(nextEx) {
+    onRest(nextEx, durationSec = 15) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Stop. Poi ${nextEx.name}.`, 'high');
-      else if (style === 'calmo') speak(`Stop e rilassa le spalle. Respira lento. Tra poco, ${nextEx.name}.`, 'high');
-      else speak(`${pick(REST_LINES)} Tra poco, ${nextEx.name}.`, 'high');
+      const howTo = buildSpokenHowTo(nextEx, durationSec);
+      if (style === 'essenziale') {
+        speak(`Stop. Prossimo: ${nextEx.name}. ${howTo}`, 'high');
+      } else if (style === 'calmo') {
+        speak(`Rilassa le spalle. Prossimo esercizio: ${nextEx.name}. ${howTo}`, 'high');
+      } else {
+        speak(`${pick(REST_LINES)} Prossimo: ${nextEx.name}. ${howTo}`, 'high');
+      }
     },
     onCountdown(sec) {
       if (getState().voiceStyle === 'essenziale') return;
