@@ -1,17 +1,31 @@
-// CorpoLibero Golf PWA — Natural, Warm & Energetic Italian Voice Coach (Anti-Robotic Tuning)
+// CorpoLibero Golf PWA — Human Neural Italian Voice Coach (Isabella HD & Diego HD) + Web Speech Fallback
 
 const synthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let availableVoices = [];
 let audioCtx = null;
 let captionTimer = null;
 
-// Natural spoken Italian phrasing (avoid ALL-CAPS shouting which distorts Web Speech prosody)
-const PREPARE_LINES = [
-  name => `Ci siamo, prepara ${name}. Respira e prendi posizione.`,
-  name => `Prossimo esercizio, ${name}. Prepara bene la postura.`,
-  name => `Tra poco si parte con ${name}. Rilassa le spalle.`
-];
+// Single persistent audio element unlocked on first user gesture (essential for iOS Safari / Android Chrome)
+const voiceAudio = typeof Audio !== 'undefined' ? new Audio() : null;
+if (voiceAudio) {
+  voiceAudio.preload = 'auto';
+  try { voiceAudio.playsInline = true; } catch { /* ignore */ }
+}
+const preloadAudio = typeof Audio !== 'undefined' ? new Audio() : null;
+if (preloadAudio) {
+  preloadAudio.preload = 'auto';
+}
 
+let activePriority = 'none';
+let activeAudioPlaying = false;
+let audioManifest = null;
+let manifestPromise = null;
+let unlocked = false;
+
+// Tiny silent WAV data URI for reliable iOS audio element unlock on user gesture
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+// Natural spoken Italian phrasing (used for Web Speech fallback)
 const START_LINES = [
   'Ottimo ritmo, controllo e fluidità.',
   'Spingi bene e mantieni il centro saldo.',
@@ -40,8 +54,6 @@ const DONE_LINES = [
 ];
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-
-// Novelty/robotic macOS/iOS voices to push to the bottom
 const ROBOTIC_PATTERN = /eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|albert|boing|bells|bubbles|cellos|espeak|compact/i;
 
 function scoreItalianVoice(v) {
@@ -51,7 +63,7 @@ function scoreItalianVoice(v) {
   if (/premium|enhanced|migliorata|neural|natural/i.test(name)) score += 50;
   if (/google\s+italiano/i.test(name)) score += 45;
   if (/federica|eloisa|isabella|elsa|diego|paola|alice|luca|cosimo/i.test(name)) score += 20;
-  if (!v.localService) score += 8; // network neural voices generally sound smoother
+  if (!v.localService) score += 8;
   return score;
 }
 
@@ -83,7 +95,6 @@ export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume =
   } catch { /* ignore */ }
 }
 
-// Clean, warm upbeat chimes
 export const chimeCountdown = on => playTone(on, 587, 0.08, 'sine', 0.08);
 export const chimeWorkStart = on => {
   playTone(on, 523, 0.10, 'triangle', 0.09, 0);
@@ -105,7 +116,30 @@ export const chimeComplete = on => {
   playTone(on, 1046, 0.36, 'sine', 0.11, 0.31);
 };
 
+function loadManifest() {
+  if (audioManifest) return Promise.resolve(audioManifest);
+  if (manifestPromise) return manifestPromise;
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  manifestPromise = fetch('./audio/manifest.json')
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      audioManifest = data;
+      return data;
+    })
+    .catch(() => null);
+  return manifestPromise;
+}
+
+if (typeof window !== 'undefined') {
+  loadManifest();
+}
+
 export function createVoiceCoach(getState, escapeHtml) {
+  function getEngine() {
+    const eng = getState().voiceEngine || 'isabella';
+    return (eng === 'isabella' || eng === 'diego' || eng === 'system') ? eng : 'isabella';
+  }
+
   function getItalianVoices() {
     return availableVoices
       .filter(v => (v.lang || '').toLowerCase().startsWith('it'))
@@ -119,19 +153,30 @@ export function createVoiceCoach(getState, escapeHtml) {
       const exact = availableVoices.find(v => v.voiceURI === st.voiceURI);
       if (exact) return exact;
     }
-    // Always pick the highest-ranked natural Italian voice
     return it[0] || availableVoices[0] || null;
   }
 
   function populateSelect() {
     const sel = document.getElementById('voiceSelect');
+    const wrap = document.getElementById('systemVoiceWrap');
     const status = document.getElementById('voiceSupportStatus');
-    if (!sel || !status) return;
+    const eng = getEngine();
+    if (wrap) wrap.classList.toggle('hidden', eng !== 'system');
 
+    if (eng !== 'system') {
+      if (status) {
+        status.textContent = eng === 'isabella'
+          ? 'Voce neurale studio Isabella (Donna · Italiana HD): suono caldo e naturale su iPhone e Android, salvata in cache automaticamente.'
+          : 'Voce neurale studio Diego (Uomo · Italiano HD): suono caldo e naturale su iPhone e Android, salvata in cache automaticamente.';
+      }
+      return;
+    }
+
+    if (!sel || !status) return;
     if (!synthSupported) {
       sel.innerHTML = `<option value="">Non supportato in questo browser</option>`;
       sel.disabled = true;
-      status.textContent = 'Sintesi vocale non supportata qui: useremo i segnali sonori del timer.';
+      status.textContent = 'Sintesi vocale di sistema non supportata qui: scegli Isabella o Diego (Neurali HD).';
       return;
     }
 
@@ -142,7 +187,7 @@ export function createVoiceCoach(getState, escapeHtml) {
     if (list.length === 0) {
       sel.innerHTML = `<option value="">Voce predefinita di sistema</option>`;
       sel.disabled = false;
-      status.textContent = 'Nessuna voce italiana elencata: verrà usata la voce predefinita o i segnali audio.';
+      status.textContent = 'Nessuna voce italiana trovata sul dispositivo. Ti consigliamo Isabella o Diego (Neurali HD).';
       return;
     }
     sel.disabled = false;
@@ -152,11 +197,11 @@ export function createVoiceCoach(getState, escapeHtml) {
     }).join('');
     const chosen = getSelectedVoice();
     if (chosen) sel.value = chosen.voiceURI;
-    status.textContent = 'Per la voce più umana su iPhone: Impostazioni → Accessibilità → Contenuto letto ad alta voce → Voci → Italiano → scarica "Federica" o "Alice (Migliorata)". Su Android scegli la voce "Google" in qualità alta.';
+    status.textContent = 'Modalità browser attiva: se suona metallica sul telefono, scegli Isabella o Diego (Neurali HD) qui sopra.';
   }
 
   function refreshVoices() {
-    if (!synthSupported) { availableVoices = []; return; }
+    if (!synthSupported) { availableVoices = []; populateSelect(); return; }
     try { availableVoices = window.speechSynthesis.getVoices() || []; } catch { availableVoices = []; }
     populateSelect();
   }
@@ -166,6 +211,22 @@ export function createVoiceCoach(getState, escapeHtml) {
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = refreshVoices;
     }
+  } else {
+    populateSelect();
+  }
+
+  if (voiceAudio) {
+    voiceAudio.addEventListener('ended', () => {
+      activeAudioPlaying = false;
+      activePriority = 'none';
+    });
+    voiceAudio.addEventListener('error', () => {
+      activeAudioPlaying = false;
+      activePriority = 'none';
+    });
+    voiceAudio.addEventListener('pause', () => {
+      activeAudioPlaying = false;
+    });
   }
 
   function showCaption(text) {
@@ -173,8 +234,15 @@ export function createVoiceCoach(getState, escapeHtml) {
     if (!el) return;
     el.textContent = text;
     clearTimeout(captionTimer);
-    const holdMs = Math.max(5000, Math.min(11000, (text || '').length * 75));
+    const holdMs = Math.max(5000, Math.min(13000, (text || '').length * 80));
     captionTimer = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, holdMs);
+  }
+
+  function cleanName(name) {
+    return String(name || '')
+      .replace(/\s*\([^)]*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function normalizeForSpeech(text) {
@@ -184,7 +252,7 @@ export function createVoiceCoach(getState, escapeHtml) {
       .replace(/\b(\d+)\s*s\b/gi, '$1 secondi')
       .replace(/[«»"“”]/g, ' ')
       .replace(/(^|\s)'|'(\s|$)/g, '$1$2')
-      .replace(/\s*\([^)]*\)/g, '') // remove terse parentheticals for smoother listening
+      .replace(/\s*\([^)]*\)/g, '')
       .replace(/\s+([,.;:!?])/g, '$1')
       .replace(/\s+/g, ' ')
       .trim();
@@ -193,7 +261,6 @@ export function createVoiceCoach(getState, escapeHtml) {
   function buildSpokenHowTo(ex, durationSec = 15) {
     const clean = normalizeForSpeech(ex && ex.cue ? ex.cue : '');
     if (!clean) return '';
-    // Keep pace comfortable inside the rest/prepare countdown window
     const maxWords = durationSec <= 10 ? 19 : durationSec <= 14 ? 26 : durationSec <= 18 ? 36 : 50;
     const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
     const out = [];
@@ -210,92 +277,212 @@ export function createVoiceCoach(getState, escapeHtml) {
     return out.join(' ');
   }
 
-  function stop() {
-    if (!synthSupported) return;
-    try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+  function getRecommendedPrepSec(ex, fallback = 15) {
+    if (!ex || !getState().voiceEnabled) return fallback;
+    const eng = getEngine();
+    if (eng === 'system' || !audioManifest || !audioManifest.durations) return fallback;
+    const dur = audioManifest.durations[eng]?.[`prep_${ex.id}`];
+    if (!dur) return fallback;
+    const rate = Math.max(0.85, Math.min(1.25, Number(getState().voiceRate) || 1.0));
+    const adjusted = dur / rate;
+    return Math.max(fallback, Math.min(22, Math.ceil(adjusted + 2.0)));
   }
 
-  function speak(text, priority = 'normal', opts = {}) {
-    const st = getState();
-    const { forceEnabled = false } = typeof opts === 'boolean' ? { forceEnabled: opts } : opts;
-    if (text) showCaption(text);
-    if ((!st.voiceEnabled && !forceEnabled) || !synthSupported || !text) return;
+  function unlockAudio() {
+    ensureAudioCtx();
+    if (!voiceAudio || unlocked) return;
     try {
-      if (priority === 'high') window.speechSynthesis.cancel();
-      else if (window.speechSynthesis.speaking) return;
-
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'it-IT';
-      utter.volume = 1.0;
-
-      // Keep pitch & rate in natural human sweet-spot to avoid metallic/robotic distortion!
-      const userRate = Number(st.voiceRate) || 1.02;
-      if (st.voiceStyle === 'motivante') {
-        utter.rate = Math.max(0.90, Math.min(1.18, userRate));
-        utter.pitch = 1.02;
-      } else if (st.voiceStyle === 'calmo') {
-        utter.rate = Math.max(0.86, Math.min(1.06, userRate - 0.06));
-        utter.pitch = 0.98;
+      voiceAudio.muted = true;
+      voiceAudio.src = SILENT_WAV;
+      const p = voiceAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          voiceAudio.pause();
+          voiceAudio.muted = false;
+          unlocked = true;
+        }).catch(() => {
+          voiceAudio.muted = false;
+        });
       } else {
-        utter.rate = Math.max(0.92, Math.min(1.15, userRate));
-        utter.pitch = 1.0;
+        voiceAudio.muted = false;
+        unlocked = true;
       }
+    } catch {
+      voiceAudio.muted = false;
+    }
+  }
 
-      const v = getSelectedVoice();
-      if (v) utter.voice = v;
+  function stop() {
+    if (voiceAudio) {
+      try { voiceAudio.pause(); voiceAudio.currentTime = 0; } catch { /* ignore */ }
+    }
+    activeAudioPlaying = false;
+    activePriority = 'none';
+    if (synthSupported) {
+      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    }
+    const el = document.getElementById('coachLiveCaption');
+    if (el) el.textContent = '';
+  }
+
+  function speakSystem(text, priority = 'normal', opts = {}) {
+    const st = getState();
+    if (!st.voiceEnabled && !opts.forceEnabled) return;
+    if (!text) return;
+    if (!synthSupported) return;
+    try {
+      if (priority === 'high') {
+        window.speechSynthesis.cancel();
+      } else if (window.speechSynthesis.speaking) {
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = getSelectedVoice();
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang || 'it-IT';
+      } else {
+        utter.lang = 'it-IT';
+      }
+      const baseRate = Math.max(0.88, Math.min(1.18, Number(st.voiceRate) || 1.0));
+      utter.rate = st.voiceStyle === 'calmo' ? Math.max(0.88, baseRate - 0.04) : baseRate;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
       window.speechSynthesis.speak(utter);
     } catch { /* ignore */ }
   }
 
+  function preloadClip(clipId) {
+    const eng = getEngine();
+    if (!preloadAudio || eng === 'system' || !clipId) return;
+    const url = `./audio/${eng}/${clipId}.mp3`;
+    if (preloadAudio.dataset.lastUrl === url) return;
+    preloadAudio.dataset.lastUrl = url;
+    try {
+      preloadAudio.src = url;
+      preloadAudio.load();
+    } catch { /* ignore */ }
+  }
+
+  function playNeuralClip(clipId, captionText, priority = 'normal', opts = {}) {
+    const st = getState();
+    if (!st.voiceEnabled && !opts.forceEnabled) return;
+    if (captionText) showCaption(captionText);
+
+    const eng = getEngine();
+    if (eng === 'system' || !voiceAudio || !clipId) {
+      speakSystem(captionText, priority, opts);
+      return;
+    }
+
+    const isSpeaking = activeAudioPlaying || (!voiceAudio.paused && !voiceAudio.ended && voiceAudio.currentTime > 0);
+    if (priority !== 'high' && isSpeaking) return;
+
+    const url = `./audio/${eng}/${clipId}.mp3`;
+    try {
+      if (synthSupported) window.speechSynthesis.cancel();
+      voiceAudio.pause();
+      voiceAudio.muted = false;
+      voiceAudio.src = url;
+      const baseRate = Math.max(0.88, Math.min(1.18, Number(st.voiceRate) || 1.0));
+      voiceAudio.playbackRate = st.voiceStyle === 'calmo' ? Math.max(0.88, baseRate - 0.04) : baseRate;
+      if ('preservesPitch' in voiceAudio) voiceAudio.preservesPitch = true;
+      if ('webkitPreservesPitch' in voiceAudio) voiceAudio.webkitPreservesPitch = true;
+      voiceAudio.volume = 1.0;
+      activePriority = priority;
+      activeAudioPlaying = true;
+      const p = voiceAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          activeAudioPlaying = false;
+          activePriority = 'none';
+          // Seamless fallback to system speech if offline & uncached or blocked
+          speakSystem(captionText, priority, opts);
+        });
+      }
+    } catch {
+      activeAudioPlaying = false;
+      activePriority = 'none';
+      speakSystem(captionText, priority, opts);
+    }
+  }
+
+  function speak(text, priority = 'normal', opts = {}) {
+    const st = getState();
+    if (!st.voiceEnabled && !opts.forceEnabled) return;
+    if (!text) return;
+    showCaption(text);
+    if (opts.clipId && getEngine() !== 'system') {
+      playNeuralClip(opts.clipId, text, priority, opts);
+      return;
+    }
+    speakSystem(text, priority, opts);
+  }
+
   return {
+    supported: synthSupported || Boolean(voiceAudio),
     refreshVoices,
+    unlockAudio,
+    preloadClip,
+    getRecommendedPrepSec,
     stop,
     speak,
     buildSpokenHowTo,
-    onPrepare(ex, durationSec = 12) {
-      const style = getState().voiceStyle;
+    onPrepare(ex, durationSec = 15) {
+      const sname = cleanName(ex.name);
       const howTo = buildSpokenHowTo(ex, durationSec);
-      if (style === 'essenziale') {
-        speak(`Preparati, ${ex.name}. ${howTo}`, 'high');
-      } else if (style === 'calmo') {
-        speak(`Preparati con calma per ${ex.name}. ${howTo}`, 'high');
-      } else {
-        speak(`Ci siamo, primo esercizio: ${ex.name}. ${howTo}`, 'high');
-      }
+      const caption = `Prossimo esercizio: ${sname}. ${normalizeForSpeech(ex.cue || howTo)}`;
+      playNeuralClip(`prep_${ex.id}`, caption, 'high');
     },
     onWorkStart(ex) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Via, ${ex.name}.`, 'high');
-      else if (style === 'calmo') speak(`Inizia ${ex.name}. ${ex.breath}.`, 'high');
-      else speak(`Si parte, ${ex.name}. ${pick(START_LINES)}`, 'high');
+      if (style === 'essenziale') {
+        playNeuralClip('start_ess', `Via! ${cleanName(ex.name)}.`, 'high');
+      } else if (style === 'calmo') {
+        playNeuralClip('start_calmo', `Inizia con calma: ${cleanName(ex.name)}. ${ex.breath}.`, 'high');
+      } else {
+        playNeuralClip('start', `Via! ${cleanName(ex.name)}. ${pick(START_LINES)}`, 'high');
+      }
     },
     onHalfway(ex, stepTotal) {
       const style = getState().voiceStyle;
       const bilateral = /metà|lato/i.test(ex.cue);
       if (bilateral) {
-        speak(style === 'essenziale' ? 'Cambia lato.' : 'Metà tempo, cambia lato con controllo.', 'high');
+        playNeuralClip('switch', 'Metà tempo, cambia lato con controllo.', 'high');
       } else if (style === 'motivante' && stepTotal >= 25) {
-        speak(pick(HALFWAY_LINES), 'normal');
+        playNeuralClip('halfway', pick(HALFWAY_LINES), 'normal');
       }
     },
     onRest(nextEx, durationSec = 15) {
-      const style = getState().voiceStyle;
+      const sname = cleanName(nextEx.name);
       const howTo = buildSpokenHowTo(nextEx, durationSec);
-      if (style === 'essenziale') {
-        speak(`Stop. Prossimo: ${nextEx.name}. ${howTo}`, 'high');
-      } else if (style === 'calmo') {
-        speak(`Rilassa le spalle. Prossimo esercizio: ${nextEx.name}. ${howTo}`, 'high');
-      } else {
-        speak(`${pick(REST_LINES)} Prossimo: ${nextEx.name}. ${howTo}`, 'high');
-      }
+      const caption = `Prossimo esercizio: ${sname}. ${normalizeForSpeech(nextEx.cue || howTo)}`;
+      playNeuralClip(`prep_${nextEx.id}`, caption, 'high');
     },
     onCountdown(sec) {
       if (getState().voiceStyle === 'essenziale') return;
-      const w = sec === 3 ? 'Tre' : sec === 2 ? 'Due' : sec === 1 ? 'Uno' : '';
-      if (w) speak(w, 'normal');
+      if (sec === 3) playNeuralClip('c3', 'Tre', 'normal');
+      else if (sec === 2) playNeuralClip('c2', 'Due', 'normal');
+      else if (sec === 1) playNeuralClip('c1', 'Uno', 'normal');
     },
     onComplete(title) {
-      speak(`Ottimo, hai completato ${title}. ${pick(DONE_LINES)}`, 'high');
+      playNeuralClip('complete', `Ottimo lavoro, hai completato ${title}! ${pick(DONE_LINES)}`, 'high');
+    },
+    onTest() {
+      const eng = getEngine();
+      const txt = eng === 'isabella'
+        ? 'Ciao! Sono la tua coach vocale. Spalle sciolte, respiro regolare e pronti per un grande allenamento di golf!'
+        : 'Ciao! Sono il tuo coach vocale. Spalle sciolte, respiro regolare e pronti per un grande allenamento di golf!';
+      playNeuralClip('test', txt, 'high', { forceEnabled: true });
+    },
+    onPause() {
+      playNeuralClip('pause', 'In pausa.', 'high');
+    },
+    onResume() {
+      playNeuralClip('resume', 'Si riparte!', 'high');
+    },
+    onVoiceActivated() {
+      playNeuralClip('voice_on', 'Voce guida attiva! Pronto a dare il massimo.', 'high', { forceEnabled: true });
     }
   };
 }

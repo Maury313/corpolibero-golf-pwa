@@ -1,5 +1,5 @@
-// CorpoLibero Golf PWA — Service Worker (Offline App Shell Cache)
-const CACHE_NAME = 'corpolibero-golf-v5';
+// CorpoLibero Golf PWA — Service Worker (Offline App Shell + Lazy Audio Cache)
+const CACHE_NAME = 'corpolibero-golf-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './js/db.js',
   './js/demo.js',
   './js/voice.js',
+  './audio/manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -41,17 +42,21 @@ self.addEventListener('fetch', (event) => {
   // Let external requests (e.g., YouTube embeds or external MP4s) go directly to network
   if (url.origin !== self.location.origin) return;
 
+  const isAudio = url.pathname.endsWith('.mp3');
+
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) {
-        // Refresh cache in background for freshness
-        fetch(req)
-          .then((res) => {
-            if (res && res.status === 200 && res.type === 'basic') {
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, res.clone()));
-            }
-          })
-          .catch(() => {});
+        if (!isAudio) {
+          // Refresh app shell assets in background for freshness
+          fetch(req)
+            .then((res) => {
+              if (res && res.status === 200 && res.type === 'basic') {
+                caches.open(CACHE_NAME).then((cache) => cache.put(req, res.clone()));
+              }
+            })
+            .catch(() => {});
+        }
         return cached;
       }
       return fetch(req).then((res) => {
@@ -60,7 +65,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => isAudio ? new Response('', { status: 404 }) : caches.match('./index.html'));
     })
   );
 });

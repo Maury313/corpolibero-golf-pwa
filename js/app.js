@@ -40,14 +40,16 @@ function loadState() {
       const p = JSON.parse(raw);
       const validGoals = Array.isArray(p.selectedGoals) ? p.selectedGoals.filter(id => GOAL_MAP[id]) : defaultGoals;
       const needsV4Upgrade = !p.v4Migrated;
+      const needsV6Upgrade = !p.v6Migrated;
       return {
         theme: p.theme || 'auto',
         intensity: p.intensity || 'equilibrato',
         lowImpact: Boolean(p.lowImpact),
         audio: p.audio !== undefined ? Boolean(p.audio) : true,
         voiceEnabled: p.voiceEnabled !== undefined ? Boolean(p.voiceEnabled) : true,
+        voiceEngine: needsV6Upgrade ? 'isabella' : (p.voiceEngine || 'isabella'),
         voiceStyle: needsV4Upgrade ? 'motivante' : (p.voiceStyle || 'motivante'),
-        voiceRate: needsV4Upgrade ? 1.02 : (Number(p.voiceRate) || 1.02),
+        voiceRate: needsV4Upgrade ? 1.0 : (Number(p.voiceRate) || 1.0),
         voiceURI: p.voiceURI || '',
         weeklyGoal: Number(p.weeklyGoal) || 4,
         selectedGoals: validGoals.length > 0 ? validGoals : defaultGoals,
@@ -55,6 +57,7 @@ function loadState() {
         onboarded: Boolean(p.onboarded),
         preferRealVideo: needsV4Upgrade ? false : Boolean(p.preferRealVideo),
         v4Migrated: true,
+        v6Migrated: true,
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -68,8 +71,9 @@ function loadState() {
     lowImpact: false,
     audio: true,
     voiceEnabled: true,
+    voiceEngine: 'isabella',
     voiceStyle: 'motivante',
-    voiceRate: 1.02,
+    voiceRate: 1.0,
     voiceURI: '',
     weeklyGoal: 4,
     selectedGoals: defaultGoals,
@@ -77,6 +81,7 @@ function loadState() {
     onboarded: false,
     preferRealVideo: false,
     v4Migrated: true,
+    v6Migrated: true,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -213,8 +218,8 @@ function estimateRoutineMinutes(r, roundsOverride) {
   const t = getRoutineTiming(r);
   const rounds = roundsOverride || t.rounds;
   const steps = r.exercises.length * rounds;
-  const prepDur = state.voiceEnabled ? 12 : 5;
-  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
+  const prepDur = state.voiceEnabled ? 15 : 5;
+  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 16) : t.rest) : 0;
   return Math.max(1, Math.round((prepDur + steps * t.work + Math.max(0, steps - 1) * restDur) / 60));
 }
 
@@ -832,18 +837,20 @@ function renderProgress() {
    ===================================================================== */
 function buildWorkoutSteps(routine, rounds) {
   const t = getRoutineTiming(routine);
-  const prepDur = state.voiceEnabled ? 12 : 5;
-  const restDur = t.rest > 0 ? (state.voiceEnabled ? Math.max(t.rest, 15) : t.rest) : 0;
-  const steps = [{ phase: 'prepare', duration: prepDur, exercise: resolveExercise(routine.exercises[0]), label: 'Preparati' }];
+  const firstEx = resolveExercise(routine.exercises[0]);
+  const prepDur = state.voiceEnabled ? coach.getRecommendedPrepSec(firstEx, 15) : 5;
+  const steps = [{ phase: 'prepare', duration: prepDur, exercise: firstEx, label: 'Preparati' }];
   for (let r = 1; r <= rounds; r++) {
     routine.exercises.forEach((id, i) => {
       const ex = resolveExercise(id);
       if (!ex) return;
       steps.push({ phase: 'work', duration: t.work, exercise: ex, label: `Giro ${r}/${rounds} · Esercizio ${i + 1}/${routine.exercises.length}` });
       const last = r === rounds && i === routine.exercises.length - 1;
-      if (!last && restDur > 0) {
+      if (!last && t.rest > 0) {
         const nextId = i + 1 < routine.exercises.length ? routine.exercises[i + 1] : routine.exercises[0];
-        steps.push({ phase: 'rest', duration: restDur, exercise: resolveExercise(nextId), label: 'Recupero' });
+        const nextEx = resolveExercise(nextId);
+        const restDur = state.voiceEnabled ? coach.getRecommendedPrepSec(nextEx, Math.max(t.rest, 15)) : t.rest;
+        steps.push({ phase: 'rest', duration: restDur, exercise: nextEx, label: 'Recupero' });
       }
     });
   }
@@ -853,6 +860,7 @@ function buildWorkoutSteps(routine, rounds) {
 function startWorkout(routine, rounds) {
   if (!routine || !routine.exercises.length) return;
   ensureAudioCtx();
+  coach.unlockAudio();
   closePreviewModal();
   player.active = true;
   player.paused = false;
@@ -900,7 +908,12 @@ function loadStep(idx) {
   player.stepTotal = step.duration;
   player.halfwayChimed = false;
   if (step.phase === 'prepare') coach.onPrepare(step.exercise, step.duration);
-  if (step.phase === 'work') { chimeWorkStart(state.audio); coach.onWorkStart(step.exercise); }
+  if (step.phase === 'work') {
+    chimeWorkStart(state.audio);
+    coach.onWorkStart(step.exercise);
+    const nextRest = player.steps[player.index + 1];
+    if (nextRest && nextRest.exercise) coach.preloadClip(`prep_${nextRest.exercise.id}`);
+  }
   if (step.phase === 'rest') { chimeRestStart(state.audio); coach.onRest(step.exercise, step.duration); }
   renderPlayerUI();
 }
@@ -986,7 +999,8 @@ function togglePause() {
     if (player.paused) v.pause();
     else v.play().catch(() => {});
   }
-  coach.speak(player.paused ? 'In pausa.' : 'Si riparte!', 'high');
+  if (player.paused) coach.onPause();
+  else coach.onResume();
   updatePauseIcons();
 }
 
@@ -1083,6 +1097,8 @@ function openGoalsModal() {
 const closeGoalsModal = () => document.getElementById('goalsModal').classList.add('hidden');
 
 function openVoiceModal() {
+  const engSel = document.getElementById('voiceEngineSelect');
+  if (engSel) engSel.value = state.voiceEngine || 'isabella';
   coach.refreshVoices();
   document.getElementById('voiceEnabledCheck').checked = Boolean(state.voiceEnabled);
   document.getElementById('voiceStyleSelect').value = state.voiceStyle;
@@ -1114,7 +1130,7 @@ function bindEvents() {
   document.getElementById('playerVoiceBtn').addEventListener('click', () => {
     state.voiceEnabled = !state.voiceEnabled;
     if (!state.voiceEnabled) coach.stop();
-    else coach.speak('Voce guida attiva! Pronto a dare il massimo.', 'high');
+    else { coach.unlockAudio(); coach.onVoiceActivated(); }
     saveState();
     updateVoiceLabels();
   });
@@ -1127,6 +1143,14 @@ function bindEvents() {
     saveState();
     updateVoiceLabels();
   });
+  const engSel = document.getElementById('voiceEngineSelect');
+  if (engSel) {
+    engSel.addEventListener('change', e => {
+      state.voiceEngine = e.target.value || 'isabella';
+      saveState();
+      coach.refreshVoices();
+    });
+  }
   document.getElementById('voiceSelect').addEventListener('change', e => { state.voiceURI = e.target.value; saveState(); });
   document.getElementById('voiceStyleSelect').addEventListener('change', e => { state.voiceStyle = e.target.value; saveState(); });
   document.getElementById('voiceRateRange').addEventListener('input', e => {
@@ -1135,7 +1159,8 @@ function bindEvents() {
     saveState();
   });
   document.getElementById('testVoiceBtn').addEventListener('click', () => {
-    coach.speak('Si parte, ottimo ritmo. Spalle sciolte, core saldo e ruota il tronco con fluidità.', 'high', { forceEnabled: true });
+    coach.unlockAudio();
+    coach.onTest();
   });
 
   document.getElementById('openGoalsModalBtn').addEventListener('click', openGoalsModal);

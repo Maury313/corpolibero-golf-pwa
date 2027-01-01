@@ -112,6 +112,33 @@ function drawSegment(ctx, a, b, r1, r2, color, rimColor = null) {
   ctx.restore();
 }
 
+function dot(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, rad);
+    return;
+  }
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 function drawShoe(ctx, ankle, angle, facing, color, soleColor, accentColor) {
   ctx.save();
   ctx.translate(ankle.x, ankle.y);
@@ -134,7 +161,7 @@ function drawShoe(ctx, ankle, angle, facing, color, soleColor, accentColor) {
   // Dark rubber sole
   ctx.fillStyle = soleColor;
   ctx.beginPath();
-  ctx.roundRect(-11, 6, 34, 4.5, 2);
+  roundRectPath(ctx, -11, 6, 34, 4.5, 2);
   ctx.fill();
   ctx.restore();
 }
@@ -146,7 +173,7 @@ function drawHand(ctx, wrist, angle, color, fist = false) {
   ctx.fillStyle = color;
   ctx.beginPath();
   if (fist) {
-    ctx.roundRect(-4, -5.5, 11, 11, 4.5);
+    roundRectPath(ctx, -4, -5.5, 11, 11, 4.5);
   } else {
     ctx.ellipse(4, 0, 8.5, 5.2, 0, 0, Math.PI * 2);
   }
@@ -164,7 +191,7 @@ function drawHeadProfile(ctx, center, angle, facing, t) {
   // Neck stub
   ctx.fillStyle = t.skinDark;
   ctx.beginPath();
-  ctx.roundRect(-6, 10, 12, 14, 4);
+  roundRectPath(ctx, -6, 10, 12, 14, 4);
   ctx.fill();
 
   // Cranium / jaw
@@ -226,7 +253,7 @@ function drawHeadFront(ctx, center, turnAmt, t) {
   // Neck
   ctx.fillStyle = t.skinDark;
   ctx.beginPath();
-  ctx.roundRect(-6.5, 10, 13, 14, 4);
+  roundRectPath(ctx, -6.5, 10, 13, 14, 4);
   ctx.fill();
 
   // Face oval
@@ -1374,21 +1401,28 @@ export function renderCanvasDemo(canvas, type, tSec, labelEl, exId = '') {
 
 function demoTick(ts) {
   if (!demoState.lastTs) demoState.lastTs = ts;
-  const dt = Math.min(0.05, (ts - demoState.lastTs) / 1000);
+  const dt = Math.min(0.05, Math.max(0, (ts - demoState.lastTs) / 1000));
   demoState.lastTs = ts;
   if (!demoState.paused) demoState.phaseTime += dt * demoState.speed;
 
   const pCanvas = document.getElementById('playerDemoCanvas');
-  if (demoState.isPlayerActive && demoState.isPlayerActive() && pCanvas && !pCanvas.classList.contains('hidden')) {
-    renderCanvasDemo(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
-  }
   const dCanvas = document.getElementById('exDetailCanvas');
   const dModal = document.getElementById('exDetailModal');
-  if (dCanvas && dModal && !dModal.classList.contains('hidden') && !dCanvas.classList.contains('hidden') && demoState.currentDetailType) {
-    renderCanvasDemo(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
+  const playerActive = Boolean(demoState.isPlayerActive && demoState.isPlayerActive());
+  const detailActive = Boolean(dModal && !dModal.classList.contains('hidden'));
+
+  try {
+    if (playerActive && pCanvas && !pCanvas.classList.contains('hidden')) {
+      renderCanvasDemo(pCanvas, demoState.currentPlayerType, demoState.phaseTime, document.getElementById('demoPhaseBadge'), demoState.currentPlayerId);
+    }
+    if (detailActive && dCanvas && !dCanvas.classList.contains('hidden') && demoState.currentDetailType) {
+      renderCanvasDemo(dCanvas, demoState.currentDetailType, demoState.phaseTime, null, demoState.currentDetailId);
+    }
+  } catch (err) {
+    console.error('Demo render error:', err);
   }
 
-  if ((demoState.isPlayerActive && demoState.isPlayerActive()) || (dModal && !dModal.classList.contains('hidden'))) {
+  if (playerActive || detailActive) {
     demoState.rafId = requestAnimationFrame(demoTick);
   } else {
     demoState.rafId = null;

@@ -539,11 +539,19 @@
           <span class="text-sm font-medium">Attiva voce coach</span>
           <input id="voiceEnabledCheck" type="checkbox" />
         </label>
-        <p id="voiceSupportStatus" class="text-xs muted"></p>
         <div class="field">
+          <label for="voiceEngineSelect" class="field-label">Voce del coach</label>
+          <select id="voiceEngineSelect" class="select">
+            <option value="isabella">Isabella · Donna (Neurale HD, consigliata)</option>
+            <option value="diego">Diego · Uomo (Neurale HD)</option>
+            <option value="system">Voce del dispositivo (browser)</option>
+          </select>
+        </div>
+        <div id="systemVoiceWrap" class="field hidden">
           <label for="voiceSelect" class="field-label">Voce italiana del dispositivo</label>
           <select id="voiceSelect" class="select"></select>
         </div>
+        <p id="voiceSupportStatus" class="text-xs muted"></p>
         <div class="field">
           <label for="voiceStyleSelect" class="field-label">Stile del coach</label>
           <select id="voiceStyleSelect" class="select">
