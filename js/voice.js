@@ -1,31 +1,41 @@
-// CorpoLibero Golf PWA — Italian Motivating Voice Coach & Web Audio Chimes
+// CorpoLibero Golf PWA — High-Energy Italian Voice Coach & Upbeat Web Audio Chimes
 
 const synthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let availableVoices = [];
 let audioCtx = null;
 let captionTimer = null;
 
-const MOTIVATION_START = [
-  'Controllo e fluidità!',
-  'Respira bene e ascolta il corpo.',
-  'Ogni ripetizione costruisce uno swing migliore.',
-  'Spalle basse, ritmo costante!'
+const PREPARE_PUNCHY = [
+  name => `Ehi, ci siamo! Prepara ${name}! Carico!`,
+  name => `Pronto a spingere? Prossimo: ${name}!`,
+  name => `Focus totale! Si parte tra un attimo con ${name}!`
 ];
-const MOTIVATION_HALFWAY = [
-  'Sei a metà, ottimo ritmo! Continua così!',
-  'Perfetto! Restiamo fluidi e precisi fino in fondo.',
-  'Grande energia! Mantieni la postura forte.',
-  'A metà strada: senti la stabilità crescere.'
+
+const START_PUNCHY = [
+  'Dai così, energia e controllo!',
+  'Spalle sciolte, ritmo vivo!',
+  'Spingi bene! Ogni rep allunga il tuo drive!',
+  'Forza! Fallo bello pulito e dinamico!',
+  'Testa ferma, core attivo! Grande!'
 ];
-const MOTIVATION_REST = [
-  'Ottimo lavoro! Sciogli le spalle.',
-  'Bravissimo! Un bel respiro profondo.',
-  'Ben fatto! Recupera e preparati al prossimo.'
+
+const HALFWAY_PUNCHY = [
+  'SEI A METÀ! Non mollare, stai andando forte!',
+  'OTTIMO RITMO! Tieni alto il livello fino in fondo!',
+  'FORZA, SEI GIÀ A METÀ! Postura bella solida!',
+  'SPETTACOLO! Ancora pochi secondi così!'
 ];
-const MOTIVATION_DONE = [
-  'Fantastico! Il tuo swing ti ringrazierà.',
-  'Sessione completata alla grande! Buona pratica.',
-  'Ottima costanza! Un passo in più verso colpi più solidi.'
+
+const REST_PUNCHY = [
+  'OTTIMO LAVORO! Scarica le spalle e respira!',
+  'GRANDE! Un bel respiro e ricarica!',
+  'BOOM, FATTO! Recupera veloce!'
+];
+
+const DONE_PUNCHY = [
+  'CHE SESSIONE! Hai spaccato! Il tuo swing volerà!',
+  'FANTASTICO! Costanza da campione, buonissimo gioco!',
+  'GRANDISSIMO LAVORO! Oggi hai fatto la differenza sul tuo corpo!'
 ];
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -38,7 +48,7 @@ export function ensureAudioCtx() {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
 }
 
-export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.08, delay = 0) {
+export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume = 0.1, delay = 0) {
   if (!enabled) return;
   try {
     ensureAudioCtx();
@@ -49,7 +59,7 @@ export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume =
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -58,15 +68,27 @@ export function playTone(enabled, freq, duration = 0.12, type = 'sine', volume =
   } catch { /* ignore */ }
 }
 
-export const chimeCountdown = on => playTone(on, 520, 0.09, 'sine', 0.06);
-export const chimeWorkStart = on => { playTone(on, 660, 0.14, 'triangle', 0.09, 0); playTone(on, 880, 0.22, 'triangle', 0.08, 0.1); };
-export const chimeRestStart = on => { playTone(on, 440, 0.16, 'sine', 0.07, 0); playTone(on, 350, 0.22, 'sine', 0.06, 0.11); };
-export const chimeHalfway   = on => { playTone(on, 587, 0.11, 'sine', 0.06, 0); playTone(on, 587, 0.11, 'sine', 0.06, 0.13); };
-export const chimeComplete  = on => {
-  playTone(on, 523, 0.18, 'triangle', 0.09, 0);
-  playTone(on, 659, 0.18, 'triangle', 0.09, 0.12);
-  playTone(on, 784, 0.28, 'triangle', 0.1, 0.24);
-  playTone(on, 1046, 0.42, 'sine', 0.09, 0.38);
+// Upbeat, bright athletic cues
+export const chimeCountdown = on => playTone(on, 640, 0.08, 'triangle', 0.09);
+export const chimeWorkStart = on => {
+  playTone(on, 587, 0.10, 'triangle', 0.11, 0);
+  playTone(on, 784, 0.10, 'triangle', 0.12, 0.08);
+  playTone(on, 1046, 0.22, 'triangle', 0.13, 0.16);
+};
+export const chimeRestStart = on => {
+  playTone(on, 523, 0.14, 'sine', 0.09, 0);
+  playTone(on, 392, 0.24, 'sine', 0.08, 0.11);
+};
+export const chimeHalfway = on => {
+  playTone(on, 740, 0.09, 'triangle', 0.10, 0);
+  playTone(on, 880, 0.12, 'triangle', 0.11, 0.10);
+};
+export const chimeComplete = on => {
+  playTone(on, 523, 0.14, 'triangle', 0.11, 0);
+  playTone(on, 659, 0.14, 'triangle', 0.11, 0.10);
+  playTone(on, 784, 0.16, 'triangle', 0.12, 0.20);
+  playTone(on, 1046, 0.36, 'triangle', 0.13, 0.31);
+  playTone(on, 1318, 0.45, 'sine', 0.09, 0.40);
 };
 
 export function createVoiceCoach(getState, escapeHtml) {
@@ -74,7 +96,7 @@ export function createVoiceCoach(getState, escapeHtml) {
     return availableVoices
       .filter(v => (v.lang || '').toLowerCase().startsWith('it'))
       .sort((a, b) => {
-        const sc = v => /natural|neural|google|alice|federica|eloisa|luca|elsa/i.test(v.name) ? 1 : 0;
+        const sc = v => /natural|neural|google|alice|federica|eloisa|elsa|luca|diego|isabella/i.test(v.name) ? 1 : 0;
         return sc(b) - sc(a);
       });
   }
@@ -116,7 +138,7 @@ export function createVoiceCoach(getState, escapeHtml) {
     const chosen = getSelectedVoice();
     if (chosen) sel.value = chosen.voiceURI;
     status.textContent = it.length > 0
-      ? `${it.length} ${it.length === 1 ? 'voce italiana disponibile' : 'voci italiane disponibili'} e pronte.`
+      ? `${it.length} ${it.length === 1 ? 'voce italiana disponibile' : 'voci italiane disponibili'}. Suggerimento: prova le voci "Google" o "Enhanced" per più espressività.`
       : 'Nessuna voce it-IT dedicata trovata: verrà usata quella del dispositivo.';
   }
 
@@ -146,8 +168,9 @@ export function createVoiceCoach(getState, escapeHtml) {
     try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
   }
 
-  function speak(text, priority = 'normal', forceEnabled = false) {
+  function speak(text, priority = 'normal', opts = {}) {
     const st = getState();
+    const { forceEnabled = false, boost = 0 } = typeof opts === 'boolean' ? { forceEnabled: opts } : opts;
     if (text) showCaption(text);
     if ((!st.voiceEnabled && !forceEnabled) || !synthSupported || !text) return;
     try {
@@ -156,8 +179,21 @@ export function createVoiceCoach(getState, escapeHtml) {
 
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'it-IT';
-      utter.rate = Math.max(0.8, Math.min(1.25, Number(st.voiceRate) || 1.0));
-      utter.pitch = st.voiceStyle === 'motivante' ? 1.04 : 0.98;
+      utter.volume = 1.0;
+
+      const baseRate = Number(st.voiceRate) || 1.12;
+      if (st.voiceStyle === 'motivante') {
+        // Energetic, bright, lively trainer delivery!
+        utter.rate = Math.max(0.85, Math.min(1.38, baseRate + boost * 0.04));
+        utter.pitch = Math.min(1.32, 1.12 + boost * 0.08);
+      } else if (st.voiceStyle === 'calmo') {
+        utter.rate = Math.max(0.82, Math.min(1.2, baseRate - 0.08));
+        utter.pitch = 0.99;
+      } else {
+        utter.rate = Math.max(0.85, Math.min(1.3, baseRate));
+        utter.pitch = 1.06;
+      }
+
       const v = getSelectedVoice();
       if (v) utter.voice = v;
       window.speechSynthesis.speak(utter);
@@ -170,38 +206,38 @@ export function createVoiceCoach(getState, escapeHtml) {
     speak,
     onPrepare(ex) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Preparati: ${ex.name}`, 'high');
+      if (style === 'essenziale') speak(`Pronti: ${ex.name}!`, 'high', { boost: 0.5 });
       else if (style === 'calmo') speak(`Preparati con calma per ${ex.name}. Prendi postura e respira.`, 'high');
-      else speak(`Pronto? Partiamo con ${ex.name}! Prepara la postura!`, 'high');
+      else speak(pick(PREPARE_PUNCHY)(ex.name), 'high', { boost: 1 });
     },
     onWorkStart(ex) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Via! ${ex.name}`, 'high');
+      if (style === 'essenziale') speak(`Via! ${ex.name}!`, 'high', { boost: 1 });
       else if (style === 'calmo') speak(`Inizia ${ex.name}. ${ex.breath}.`, 'high');
-      else speak(`Via! ${ex.name}. ${pick(MOTIVATION_START)}`, 'high');
+      else speak(`VIA! ${ex.name}! ${pick(START_PUNCHY)}`, 'high', { boost: 1.4 });
     },
     onHalfway(ex, stepTotal) {
       const style = getState().voiceStyle;
       const bilateral = /metà|lato/i.test(ex.cue);
       if (bilateral) {
-        speak(style === 'essenziale' ? 'Cambia lato' : 'Metà tempo! Cambia lato con controllo.', 'high');
+        speak(style === 'essenziale' ? 'Cambia lato!' : 'METÀ! Cambia lato adesso! Forza, ritmo!', 'high', { boost: 1.3 });
       } else if (style === 'motivante' && stepTotal >= 25) {
-        speak(pick(MOTIVATION_HALFWAY), 'normal');
+        speak(pick(HALFWAY_PUNCHY), 'normal', { boost: 1.2 });
       }
     },
     onRest(nextEx) {
       const style = getState().voiceStyle;
-      if (style === 'essenziale') speak(`Recupero. Poi ${nextEx.name}`, 'high');
-      else if (style === 'calmo') speak(`Stop e rilassa le spalle. Respira lento. Tra poco: ${nextEx.name}.`, 'high');
-      else speak(`${pick(MOTIVATION_REST)} Prossimo: ${nextEx.name}.`, 'high');
+      if (style === 'essenziale') speak(`Stop! Poi ${nextEx.name}`, 'high');
+      else if (style === 'calmo') speak(`Stop, rilassa le spalle. Respira lento. Tra poco: ${nextEx.name}.`, 'high');
+      else speak(`${pick(REST_PUNCHY)} Prossimo: ${nextEx.name}!`, 'high', { boost: 0.8 });
     },
     onCountdown(sec) {
       if (getState().voiceStyle === 'essenziale') return;
-      const w = sec === 3 ? 'Tre' : sec === 2 ? 'Due' : sec === 1 ? 'Uno' : '';
-      if (w) speak(w, 'normal');
+      const w = sec === 3 ? 'Tre!' : sec === 2 ? 'Due!' : sec === 1 ? 'Uno!' : '';
+      if (w) speak(w, 'normal', { boost: 1.6 });
     },
     onComplete(title) {
-      speak(`Grande! Hai completato ${title}. ${pick(MOTIVATION_DONE)}`, 'high');
+      speak(`WOW! Hai completato ${title}! ${pick(DONE_PUNCHY)}`, 'high', { boost: 1.5 });
     }
   };
 }

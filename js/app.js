@@ -39,20 +39,22 @@ function loadState() {
     if (raw) {
       const p = JSON.parse(raw);
       const validGoals = Array.isArray(p.selectedGoals) ? p.selectedGoals.filter(id => GOAL_MAP[id]) : defaultGoals;
+      const needsV3Upgrade = !p.v3Migrated;
       return {
         theme: p.theme || 'auto',
         intensity: p.intensity || 'equilibrato',
         lowImpact: Boolean(p.lowImpact),
         audio: p.audio !== undefined ? Boolean(p.audio) : true,
         voiceEnabled: p.voiceEnabled !== undefined ? Boolean(p.voiceEnabled) : true,
-        voiceStyle: p.voiceStyle || 'motivante',
-        voiceRate: Number(p.voiceRate) || 1.0,
+        voiceStyle: needsV3Upgrade ? 'motivante' : (p.voiceStyle || 'motivante'),
+        voiceRate: needsV3Upgrade ? 1.12 : (Number(p.voiceRate) || 1.12),
         voiceURI: p.voiceURI || '',
         weeklyGoal: Number(p.weeklyGoal) || 4,
         selectedGoals: validGoals.length > 0 ? validGoals : defaultGoals,
         showPlan: p.showPlan !== undefined ? Boolean(p.showPlan) : true,
         onboarded: Boolean(p.onboarded),
-        preferRealVideo: p.preferRealVideo !== undefined ? Boolean(p.preferRealVideo) : true,
+        preferRealVideo: needsV3Upgrade ? false : Boolean(p.preferRealVideo),
+        v3Migrated: true,
         installDismissed: Boolean(p.installDismissed),
         videoLinks: p.videoLinks && typeof p.videoLinks === 'object' ? p.videoLinks : {},
         customRoutines: Array.isArray(p.customRoutines) ? p.customRoutines : [],
@@ -67,13 +69,14 @@ function loadState() {
     audio: true,
     voiceEnabled: true,
     voiceStyle: 'motivante',
-    voiceRate: 1.0,
+    voiceRate: 1.12,
     voiceURI: '',
     weeklyGoal: 4,
     selectedGoals: defaultGoals,
     showPlan: true,
     onboarded: false,
-    preferRealVideo: true,
+    preferRealVideo: false,
+    v3Migrated: true,
     installDismissed: false,
     videoLinks: {},
     customRoutines: [],
@@ -271,7 +274,7 @@ function updateGreeting() {
    VIDEO VISUAL SYNC (IndexedDB Blob MP4 > Pasted YouTube/MP4 URL > Live 60fps Canvas)
    ===================================================================== */
 function updateVideoModeButtons() {
-  const label = state.preferRealVideo ? 'Demo animata' : 'Video reale';
+  const label = state.preferRealVideo ? 'Torna ad animazione' : 'Video YouTube (opz.)';
   const pBtn = document.getElementById('toggleVideoModeBtn');
   const dBtn = document.getElementById('detailVideoModeBtn');
   if (pBtn) pBtn.textContent = label;
@@ -649,6 +652,7 @@ function renderExercises() {
       const ex = EX_MAP[el.dataset.exId];
       if (!ex) return;
       currentDetailExId = ex.id;
+      demoState.currentDetailId = ex.id;
       demoState.currentDetailType = ex.svgType;
       document.getElementById('exDetailCat').textContent = CATEGORY_LABELS[ex.category] + (ex.standing ? ' · In piedi' : ' · A terra');
       document.getElementById('exDetailTitle').textContent = ex.name;
@@ -927,6 +931,7 @@ function renderPlayerUI() {
   document.getElementById('playerExTarget').textContent =
     `${CATEGORY_LABELS[step.exercise.category]} · ${step.exercise.target}${step.phase !== 'rest' && step.exercise.repsHint ? ` · ${step.exercise.repsHint}` : ''}`;
 
+  demoState.currentPlayerId = step.exercise.id;
   demoState.currentPlayerType = step.exercise.svgType;
   demoState.currentPlayerExplosive = Boolean(step.exercise.explosive);
   syncVisual(
@@ -1123,7 +1128,7 @@ function bindEvents() {
     saveState();
   });
   document.getElementById('testVoiceBtn').addEventListener('click', () => {
-    coach.speak('Ottimo lavoro! Mantieni le spalle sciolte e ruota il tronco con fluidità.', 'high', true);
+    coach.speak('VIA! Ottimo ritmo! Spalle sciolte, core forte e gira il tronco con energia!', 'high', { forceEnabled: true, boost: 1.4 });
   });
 
   document.getElementById('openGoalsModalBtn').addEventListener('click', openGoalsModal);
