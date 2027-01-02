@@ -1,9 +1,17 @@
-// CorpoLibero Golf PWA — Real-Time 3D Anatomical Golfer Engine (Three.js WebGL, Offline, Interactive 360° Orbit)
+// CorpoLibero Golf PWA — Realistic Skinned 3D Biomechanics Coach (Three.js r170 + Xbot GLB, RoomEnvironment PBR, Offline)
 import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
 const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const V_LX = new THREE.Vector3(1, 0, 0);
+const V_RX = new THREE.Vector3(-1, 0, 0);
+const _tmpV = new THREE.Vector3();
+const _tmpQ = new THREE.Quaternion();
+const _tmpQ2 = new THREE.Quaternion();
 
 function createStudioColors() {
   const cs = getComputedStyle(document.documentElement);
@@ -11,906 +19,727 @@ function createStudioColors() {
   const isDark = /^#0|^#1|^rgb\(\s*[0-3]?\d,/.test(bg);
   return {
     isDark,
-    stageBg: isDark ? 0x161f1b : 0xf2f5f1,
-    floor: isDark ? 0x1c2722 : 0xe8eee7,
-    mat: isDark ? 0x205442 : 0x286e55,
-    matTrim: isDark ? 0x3ea882 : 0x1d5440,
-    skin: 0xdca982,
-    shirt: isDark ? 0x2ba176 : 0x1f6f54,
-    shirtAccent: 0xeef4f0,
-    shorts: 0x24303c,
-    shoe: 0xf1f5f2,
-    sole: 0x1e293b,
-    cap: 0x1c2630,
-    hair: 0x3b2a1f,
+    stageBg: isDark ? 0x111916 : 0xe4ebe4,
+    floor: isDark ? 0x17221d : 0xd3ddd4,
+    mat: isDark ? 0x1b4d3c : 0x1b5e46,
+    matTrim: isDark ? 0x3eb389 : 0x124231,
+    surface: isDark ? 0xcfd9d3 : 0x3e4b46,   // sleek matte athletic slate-charcoal for razor-sharp contrast!
+    joint: isDark ? 0x3fd09b : 0x2ec08c,     // bright fairway emerald biomechanics joints
+    cap: isDark ? 0x0b1210 : 0x15221d,
     highlight: 0xf59e0b
   };
 }
 
-function makeCapsuleMesh(radius, length, mat, scaleX = 1, scaleZ = 1) {
-  const geom = new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 2), 8, 16);
-  const mesh = new THREE.Mesh(geom, mat);
-  mesh.scale.set(scaleX, 1, scaleZ);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+// Create a subtle procedural woven rubber mat texture so floor/mat look tactile & grounded
+function createMatTexture(baseHex, trimHex) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#' + baseHex.toString(16).padStart(6, '0');
+  ctx.fillRect(0, 0, 256, 512);
+  // Subtle woven grain
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let y = 0; y < 512; y += 6) {
+    ctx.fillRect(0, y, 256, 2);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.04)';
+  for (let x = 0; x < 256; x += 6) {
+    ctx.fillRect(x, 0, 2, 512);
+  }
+  // Subtle alignment centerline & cross markers (golf posture guide!)
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.moveTo(128, 30);
+  ctx.lineTo(128, 482);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(46, 256);
+  ctx.lineTo(210, 256);
+  ctx.stroke();
+  // Stitched inner border
+  ctx.strokeStyle = '#' + trimHex.toString(16).padStart(6, '0');
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 236, 492);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
-function buildGolferRig(colors) {
-  const mats = {
-    skin: new THREE.MeshStandardMaterial({ color: colors.skin, roughness: 0.62, metalness: 0.02 }),
-    shirt: new THREE.MeshStandardMaterial({ color: colors.shirt, roughness: 0.72, metalness: 0.04 }),
-    collar: new THREE.MeshStandardMaterial({ color: colors.shirtAccent, roughness: 0.68 }),
-    shorts: new THREE.MeshStandardMaterial({ color: colors.shorts, roughness: 0.78, metalness: 0.04 }),
-    shoe: new THREE.MeshStandardMaterial({ color: colors.shoe, roughness: 0.45 }),
-    sole: new THREE.MeshStandardMaterial({ color: colors.sole, roughness: 0.85 }),
-    cap: new THREE.MeshStandardMaterial({ color: colors.cap, roughness: 0.65 }),
-    hair: new THREE.MeshStandardMaterial({ color: colors.hair, roughness: 0.88 }),
-    eye: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 }),
-    glow: new THREE.MeshBasicMaterial({ color: colors.highlight, transparent: true, opacity: 0.68, side: THREE.DoubleSide })
-  };
+// Shared GLB loader cache (loaded once, reused by player + detail modal!)
+let glbCachePromise = null;
+function loadXbotTemplate() {
+  if (glbCachePromise) return glbCachePromise;
+  glbCachePromise = new Promise((resolve, reject) => {
+    new GLTFLoader().load('./js/vendor/Xbot.glb', (gltf) => resolve(gltf.scene), undefined, reject);
+  });
+  return glbCachePromise;
+}
 
-  // Root holds full-body orientation & world translation
-  const root = new THREE.Group();
+// Simple skeleton clone compatible with SkinnedMesh
+function cloneSkinnedScene(template) {
+  const clone = template.clone(true);
+  const bonesByName = {};
+  clone.traverse((o) => { if (o.isBone) bonesByName[o.name] = o; });
+  clone.traverse((o) => {
+    if (o.isSkinnedMesh) {
+      const newBones = o.skeleton.bones.map(b => bonesByName[b.name] || b);
+      o.skeleton = new THREE.Skeleton(newBones, o.skeleton.boneInverses);
+      o.bind(o.skeleton, o.bindMatrix);
+    }
+  });
+  return { root: clone, bones: bonesByName };
+}
 
-  // Pelvis (center of mass at y=0.94 when standing)
-  const pelvis = new THREE.Group();
-  pelvis.position.set(0, 0.94, 0);
-  root.add(pelvis);
+// Rotate a Mixamo bone from its T-pose axis (+X left / -X right) toward a desired LOCAL direction (in chest frame)
+function aimArm(bone, side, dx, dy, dz) {
+  if (!bone) return;
+  const rest = side > 0 ? V_LX : V_RX;
+  _tmpV.set(dx, dy, dz).normalize();
+  _tmpQ.setFromUnitVectors(rest, _tmpV);
+  bone.quaternion.copy(_tmpQ);
+}
 
-  const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.19), mats.shorts);
-  pelvisMesh.position.set(0, 0.02, 0);
-  pelvisMesh.castShadow = true;
-  pelvisMesh.receiveShadow = true;
-  // Round pelvis with capsule shell
-  const pelvisCap = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.12, 8, 16), mats.shorts);
-  pelvisCap.rotation.z = Math.PI / 2;
-  pelvisCap.scale.set(1, 1, 0.86);
-  pelvisCap.position.set(0, 0.015, 0);
-  pelvisCap.castShadow = true;
-  pelvisCap.receiveShadow = true;
-  pelvis.add(pelvisCap);
+// Bend forearm relative to upper arm (bend forward/inward cleanly without gimbal lock)
+function bendElbow(foreBone, side, bendRad, liftY = 0) {
+  if (!foreBone) return;
+  const rest = side > 0 ? V_LX : V_RX;
+  _tmpV.set(side * Math.cos(bendRad), liftY, Math.sin(bendRad)).normalize();
+  foreBone.quaternion.setFromUnitVectors(rest, _tmpV);
+}
 
-  // Subtle belt line to read hip rotation clearly!
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.013, 8, 24), mats.sole);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.12, 0.78, 1);
-  belt.position.set(0, 0.092, 0);
-  pelvis.add(belt);
-  // Belt buckle front (+Z) so front/twist reads immediately
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.022), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 }));
-  buckle.position.set(0, 0.092, 0.108);
-  pelvis.add(buckle);
+// Add small golf cap + visor + club prop attached to real Mixamo bones
+function attachGolfProps(bones, colors) {
+  const head = bones.mixamorigHead;
+  const rHand = bones.mixamorigRightHand;
+  const hips = bones.mixamorigHips;
+  let capGroup = null;
+  let clubGroup = null;
+  const hipRest = hips ? hips.position.clone() : new THREE.Vector3(0, 1.04, 0.02);
+  const hipUnit = hipRest.y > 10 ? hipRest.y / 1.04 : 1.0;
 
-  // Lumbar spine pivot
-  const spine = new THREE.Group();
-  spine.position.set(0, 0.095, 0);
-  pelvis.add(spine);
-
-  // Waist/lower torso (tapered polo)
-  const waistMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.13, 0.20, 18), mats.shirt);
-  waistMesh.scale.set(1.06, 1, 0.74);
-  waistMesh.position.set(0, 0.10, 0);
-  waistMesh.castShadow = true;
-  waistMesh.receiveShadow = true;
-  spine.add(waistMesh);
-
-  // Thoracic chest pivot (drives real 3D golf shoulder rotation!)
-  const chest = new THREE.Group();
-  chest.position.set(0, 0.20, 0);
-  spine.add(chest);
-
-  const chestMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.145, 0.28, 20), mats.shirt);
-  chestMesh.scale.set(1.08, 1, 0.76);
-  chestMesh.position.set(0, 0.13, 0);
-  chestMesh.castShadow = true;
-  chestMesh.receiveShadow = true;
-  chest.add(chestMesh);
-
-  // Rounded chest pectorals & shoulders cap
-  const pecCap = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.19, 8, 16), mats.shirt);
-  pecCap.rotation.z = Math.PI / 2;
-  pecCap.scale.set(0.95, 1, 0.86);
-  pecCap.position.set(0, 0.215, 0.015);
-  pecCap.castShadow = true;
-  chest.add(pecCap);
-
-  // Polo front placket stripe (+Z) so torso twist reads with 100% clarity!
-  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.13, 0.025), mats.collar);
-  placket.position.set(0, 0.20, 0.128);
-  chest.add(placket);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.018, 8, 20), mats.collar);
-  collar.rotation.x = Math.PI / 2 + 0.18;
-  collar.position.set(0, 0.278, 0.006);
-  chest.add(collar);
-
-  // Neck + Head
-  const neck = new THREE.Group();
-  neck.position.set(0, 0.285, 0.008);
-  chest.add(neck);
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.11, 14), mats.skin);
-  neckMesh.position.set(0, 0.045, 0);
-  neckMesh.castShadow = true;
-  neck.add(neckMesh);
-
-  const head = new THREE.Group();
-  head.position.set(0, 0.165, 0.012);
-  neck.add(head);
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 16), mats.skin);
-  skull.scale.set(0.88, 1.06, 0.96);
-  skull.castShadow = true;
-  head.add(skull);
-
-  // Subtle nose (+Z), eyes, ears
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.042, 8), mats.skin);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.set(0, -0.005, 0.105);
-  head.add(nose);
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), mats.eye);
-    eye.position.set(sx * 0.032, 0.016, 0.088);
-    head.add(eye);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), mats.skin);
-    ear.scale.set(0.55, 1.0, 0.8);
-    ear.position.set(sx * 0.092, 0.0, -0.006);
-    head.add(ear);
+  if (head) {
+    const ws = new THREE.Vector3();
+    head.getWorldScale(ws);
+    const inv = ws.x > 0.0001 ? 1 / ws.x : 1;
+    capGroup = new THREE.Group();
+    const capMat = new THREE.MeshStandardMaterial({ color: colors.cap, roughness: 0.5, metalness: 0.1 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: colors.joint, roughness: 0.42, metalness: 0.12 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), capMat);
+    dome.position.set(0, 0.115, 0.018);
+    dome.scale.set(0.95, 0.88, 1.06);
+    dome.castShadow = true;
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.104, 0.014, 20, 1, false, -Math.PI * 0.44, Math.PI * 0.88), capMat);
+    visor.position.set(0, 0.112, 0.085);
+    visor.rotation.x = 0.15;
+    visor.castShadow = true;
+    const emblem = new THREE.Mesh(new THREE.CircleGeometry(0.021, 14), trimMat);
+    emblem.position.set(0, 0.154, 0.118);
+    emblem.rotation.x = -0.34;
+    capGroup.add(dome, visor, emblem);
+    capGroup.scale.setScalar(inv);
+    head.add(capGroup);
   }
 
-  // Hair back
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.104, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mats.hair);
-  hair.rotation.x = -0.55;
-  hair.scale.set(0.9, 1.02, 0.97);
-  hair.position.set(0, 0.012, -0.012);
-  head.add(hair);
-
-  // Sculpted Golf Cap + curved visor (+Z)
-  const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.109, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), mats.cap);
-  capDome.scale.set(0.92, 0.94, 1.0);
-  capDome.position.set(0, 0.025, 0.0);
-  capDome.castShadow = true;
-  head.add(capDome);
-  const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.102, 0.016, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84), mats.cap);
-  visor.position.set(0, 0.028, 0.068);
-  visor.rotation.x = 0.12;
-  visor.castShadow = true;
-  head.add(visor);
-  // Subtle emerald emblem on cap front
-  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12), mats.shirt);
-  logo.position.set(0, 0.072, 0.096);
-  logo.rotation.x = -0.35;
-  head.add(logo);
-
-  // Build symmetric arms
-  function makeArm(side) {
-    const sh = new THREE.Group();
-    sh.position.set(side * 0.215, 0.225, 0);
-    chest.add(sh);
-    // Deltoid / polo sleeve
-    const sleeve = makeCapsuleMesh(0.056, 0.18, mats.shirt, 1.02, 1.0);
-    sleeve.position.set(0, -0.06, 0);
-    sh.add(sleeve);
-    const upper = makeCapsuleMesh(0.044, 0.29, mats.skin);
-    upper.position.set(0, -0.145, 0);
-    sh.add(upper);
-
-    const el = new THREE.Group();
-    el.position.set(0, -0.285, 0);
-    sh.add(el);
-    const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), mats.skin);
-    el.add(elbowBall);
-    const fore = makeCapsuleMesh(0.036, 0.26, mats.skin);
-    fore.position.set(0, -0.13, 0);
-    el.add(fore);
-
-    const wr = new THREE.Group();
-    wr.position.set(0, -0.26, 0);
-    el.add(wr);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.092, 0.034), mats.skin);
-    hand.position.set(0, -0.042, 0.004);
-    hand.castShadow = true;
-    wr.add(hand);
-    return { sh, el, wr };
+  if (rHand) {
+    const ws = new THREE.Vector3();
+    rHand.getWorldScale(ws);
+    const inv = ws.x > 0.0001 ? 1 / ws.x : 1;
+    clubGroup = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.006, 0.96, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.25 })
+    );
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.set(-0.46, 0, 0.02);
+    const headIron = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 0.055, 0.105),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.18 })
+    );
+    headIron.position.set(-0.94, 0, 0.055);
+    clubGroup.add(shaft, headIron);
+    clubGroup.scale.setScalar(inv);
+    clubGroup.visible = false;
+    rHand.add(clubGroup);
   }
 
-  // Build symmetric legs
-  function makeLeg(side) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.105, -0.025, 0);
-    pelvis.add(hip);
-    // Shorts leg
-    const shortLeg = makeCapsuleMesh(0.082, 0.28, mats.shorts, 1.02, 1.04);
-    shortLeg.position.set(0, -0.125, 0);
-    hip.add(shortLeg);
-    // Thigh skin
-    const thigh = makeCapsuleMesh(0.062, 0.43, mats.skin, 1.0, 1.06);
-    thigh.position.set(0, -0.215, 0);
-    hip.add(thigh);
+  return { capGroup, clubGroup, hipRest, hipUnit };
+}
 
-    const kn = new THREE.Group();
-    kn.position.set(0, -0.43, 0);
-    hip.add(kn);
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), mats.skin);
-    kn.add(kneeCap);
-    // Calf muscle
-    const shin = makeCapsuleMesh(0.048, 0.42, mats.skin, 0.94, 1.06);
-    shin.position.set(0, -0.21, -0.005);
-    kn.add(shin);
+function setHipPos(bones, props, x, y, z) {
+  if (!bones.mixamorigHips) return;
+  const u = (props && props.hipUnit) || 1;
+  bones.mixamorigHips.position.set(x * u, y * u, z * u);
+}
 
-    const an = new THREE.Group();
-    an.position.set(0, -0.42, 0);
-    kn.add(an);
-    // Golf sneaker (white upper + emerald stripe + dark sole)
-    const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.066, 0.22), mats.shoe);
-    shoeUpper.position.set(0, -0.022, 0.055);
-    shoeUpper.castShadow = true;
-    shoeUpper.receiveShadow = true;
-    an.add(shoeUpper);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.047, 10, 10), mats.shoe);
-    toe.scale.set(0.96, 0.68, 1.05);
-    toe.position.set(0, -0.026, 0.16);
-    toe.castShadow = true;
-    an.add(toe);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.016, 0.10), mats.shirt);
-    stripe.position.set(0, -0.022, 0.06);
-    an.add(stripe);
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.024, 0.24), mats.sole);
-    sole.position.set(0, -0.06, 0.06);
-    sole.castShadow = true;
-    sole.receiveShadow = true;
-    an.add(sole);
-    return { hip, kn, an };
+function resetRig(wrapper, bones, props, glowRing) {
+  wrapper.position.set(0, 0, 0);
+  wrapper.rotation.set(0, 0, 0);
+  for (const name of Object.keys(bones)) {
+    const b = bones[name];
+    b.rotation.set(0, 0, 0);
+    b.quaternion.identity();
   }
+  setHipPos(bones, props, 0, 1.04, 0.02);
+  // Default relaxed athletic hanging arms (down along -Y with slight natural outward flare)
+  aimArm(bones.mixamorigLeftArm, 1, 0.16, -1, 0.04);
+  aimArm(bones.mixamorigRightArm, -1, -0.16, -1, 0.04);
+  bendElbow(bones.mixamorigLeftForeArm, 1, 0.12);
+  bendElbow(bones.mixamorigRightForeArm, -1, 0.12);
 
-  const lArm = makeArm(1);   // golfer's left (+X on viewer's left? Wait: facing +Z, golfer's LEFT is +X!)
-  const rArm = makeArm(-1);  // golfer's right (-X)
-  const lLeg = makeLeg(1);
-  const rLeg = makeLeg(-1);
-
-  // Pulsing target ring (placed at pelvis/chest/floor as needed)
-  const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.26, 32), mats.glow);
-  glowRing.rotation.x = -Math.PI / 2;
-  glowRing.position.set(0, 0.02, 0);
+  if (props.clubGroup) props.clubGroup.visible = false;
   glowRing.visible = false;
-
-  // Optional simple golf club / alignment prop for speed_swings & standing_t_turn
-  const club = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 0.92, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }));
-  shaft.position.set(0, -0.46, 0);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.013, 0.22, 8), mats.sole);
-  grip.position.set(0, -0.08, 0);
-  const clubHead = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.11), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 }));
-  clubHead.position.set(0, -0.92, 0.045);
-  club.add(shaft, grip, clubHead);
-  club.visible = false;
-  rArm.wr.add(club);
-
-  return { root, pelvis, spine, chest, neck, head, lArm, rArm, lLeg, rLeg, glowRing, club, mats };
+  glowRing.position.set(0, 0.025, 0);
+  glowRing.rotation.set(-Math.PI / 2, 0, 0);
+  glowRing.scale.set(1, 1, 1);
 }
 
-function resetPose(rig) {
-  rig.root.position.set(0, 0, 0);
-  rig.root.rotation.set(0, 0, 0);
-  rig.pelvis.position.set(0, 0.94, 0);
-  rig.pelvis.rotation.set(0, 0, 0);
-  rig.spine.rotation.set(0, 0, 0);
-  rig.chest.rotation.set(0, 0, 0);
-  rig.neck.rotation.set(0, 0, 0);
-  rig.head.rotation.set(0, 0, 0);
-  for (const a of [rig.lArm, rig.rArm]) {
-    a.sh.rotation.set(0, 0, 0);
-    a.el.rotation.set(0, 0, 0);
-    a.wr.rotation.set(0, 0, 0);
-  }
-  for (const l of [rig.lLeg, rig.rLeg]) {
-    l.hip.rotation.set(0, 0, 0);
-    l.kn.rotation.set(0, 0, 0);
-    l.an.rotation.set(0, 0, 0);
-  }
-  rig.club.visible = false;
-  rig.glowRing.visible = false;
-  rig.glowRing.position.set(0, 0.02, 0);
-  rig.glowRing.rotation.set(-Math.PI / 2, 0, 0);
-  rig.glowRing.scale.set(1, 1, 1);
+function setAddress(bones, props, lean = 0.34) {
+  setHipPos(bones, props, 0, 0.99, -0.04);
+  bones.mixamorigSpine.rotation.x = lean * 0.45;
+  bones.mixamorigSpine1.rotation.x = lean * 0.35;
+  bones.mixamorigSpine2.rotation.x = lean * 0.2;
+  bones.mixamorigHead.rotation.x = -lean * 0.18;
+  bones.mixamorigLeftUpLeg.rotation.set(-0.34, 0, 0.09);
+  bones.mixamorigRightUpLeg.rotation.set(-0.34, 0, -0.09);
+  bones.mixamorigLeftLeg.rotation.x = 0.36;
+  bones.mixamorigRightLeg.rotation.x = 0.36;
+  bones.mixamorigLeftFoot.rotation.x = -0.04;
+  bones.mixamorigRightFoot.rotation.x = -0.04;
 }
 
-// Helper: slight athletic standing address posture
-function setAddressPose(rig, bend = 0.36) {
-  rig.pelvis.position.set(0, 0.90, -0.05);
-  rig.spine.rotation.x = bend * 0.55;
-  rig.chest.rotation.x = bend * 0.45;
-  rig.head.rotation.x = -bend * 0.2;
-  rig.lLeg.hip.rotation.x = -0.32;
-  rig.rLeg.hip.rotation.x = -0.32;
-  rig.lLeg.kn.rotation.x = 0.34;
-  rig.rLeg.kn.rotation.x = 0.34;
-  rig.lLeg.an.rotation.x = -0.04;
-  rig.rLeg.an.rotation.x = -0.04;
-  rig.lLeg.hip.rotation.z = 0.09;
-  rig.rLeg.hip.rotation.z = -0.09;
+function setAllFours(wrapper, bones, props) {
+  wrapper.rotation.x = Math.PI / 2;
+  wrapper.position.set(0, 0.62, -0.45);
+  setHipPos(bones, props, 0, 0, 0);
+  bones.mixamorigLeftUpLeg.rotation.x = -Math.PI / 2;
+  bones.mixamorigRightUpLeg.rotation.x = -Math.PI / 2;
+  bones.mixamorigLeftLeg.rotation.x = Math.PI / 2;
+  bones.mixamorigRightLeg.rotation.x = Math.PI / 2;
+  aimArm(bones.mixamorigLeftArm, 1, 0.05, 0.04, 1);
+  aimArm(bones.mixamorigRightArm, -1, -0.05, 0.04, 1);
+  bones.mixamorigLeftForeArm.quaternion.identity();
+  bones.mixamorigRightForeArm.quaternion.identity();
+  bones.mixamorigNeck.rotation.x = -0.48;
 }
 
-// Helper: quadruped (all fours)
-function setAllFoursPose(rig) {
-  rig.root.rotation.x = Math.PI / 2;
-  rig.root.position.set(0, 0.60, -0.35);
-  rig.pelvis.position.set(0, 0.0, 0);
-  rig.lLeg.hip.rotation.x = -Math.PI / 2;
-  rig.rLeg.hip.rotation.x = -Math.PI / 2;
-  rig.lLeg.kn.rotation.x = Math.PI / 2;
-  rig.rLeg.kn.rotation.x = Math.PI / 2;
-  rig.lArm.sh.rotation.x = -Math.PI / 2;
-  rig.rArm.sh.rotation.x = -Math.PI / 2;
-  rig.lArm.el.rotation.x = -0.05;
-  rig.rArm.el.rotation.x = -0.05;
-  rig.neck.rotation.x = -0.5;
+function setSupine(wrapper, bones, props) {
+  wrapper.rotation.x = -Math.PI / 2;
+  wrapper.position.set(0, 0.11, 0.42);
+  setHipPos(bones, props, 0, 0, 0);
+  bones.mixamorigHead.rotation.x = 0.2;
 }
 
-// Helper: supine (lying on back, head -Z, feet +Z)
-function setSupinePose(rig) {
-  rig.root.rotation.x = -Math.PI / 2;
-  rig.root.position.set(0, 0.105, 0.25);
-  rig.pelvis.position.set(0, 0, 0);
-  rig.head.rotation.x = 0.25;
+function setProne(wrapper, bones, props) {
+  wrapper.rotation.x = Math.PI / 2;
+  wrapper.position.set(0, 0.12, -0.42);
+  setHipPos(bones, props, 0, 0, 0);
+  bones.mixamorigNeck.rotation.x = -0.45;
 }
 
-// Helper: prone (lying on stomach, head +Z, face down)
-function setPronePose(rig) {
-  rig.root.rotation.x = Math.PI / 2;
-  rig.root.position.set(0, 0.115, -0.25);
-  rig.pelvis.position.set(0, 0, 0);
-  rig.neck.rotation.x = -0.45;
-}
-
-function applyExercisePose(rig, id, t) {
-  resetPose(rig);
+function applyPose(wrapper, bones, props, glowRing, glowMat, id, t) {
+  resetRig(wrapper, bones, props, glowRing);
   const w = Math.sin(t * 1.9);
   const c = (Math.sin(t * 2.0 - Math.PI / 2) + 1) / 2;
+  const pulse = 0.94 + Math.sin(t * 4.2) * 0.09;
+  glowMat.opacity = 0.42 + Math.sin(t * 4.2) * 0.18;
   let phase = 'Esegui con controllo';
-  let pulse = 0.92 + Math.sin(t * 4.5) * 0.12;
-  rig.mats.glow.opacity = 0.45 + Math.sin(t * 4.5) * 0.2;
 
   switch (id) {
-    /* ---- 1. STANDING THORACIC ROTATION (GOLF ADDRESS) ---- */
     case 'standing_t_turn': {
-      setAddressPose(rig, 0.34);
-      const twist = w * 56 * DEG;
-      rig.chest.rotation.y = twist;
-      rig.spine.rotation.y = twist * 0.35;
-      rig.head.rotation.y = -twist * 0.25; // eyes on imaginary ball!
-      // Crossed arms cleanly over chest
-      rig.lArm.sh.rotation.set(-1.18, -0.45, 0.25);
-      rig.lArm.el.rotation.x = -1.78;
-      rig.rArm.sh.rotation.set(-1.18, 0.45, -0.25);
-      rig.rArm.el.rotation.x = -1.78;
-      rig.glowRing.visible = true;
-      rig.glowRing.position.set(0, 0.02, 0);
-      rig.glowRing.scale.setScalar(1.35 * pulse);
+      setAddress(bones, props, 0.34);
+      const tw = w * 58 * DEG;
+      bones.mixamorigSpine1.rotation.y = tw * 0.38;
+      bones.mixamorigSpine2.rotation.y = tw * 0.62;
+      bones.mixamorigHead.rotation.y = -tw * 0.32;
+      // Arms crossed neatly across the chest
+      aimArm(bones.mixamorigLeftArm, 1, 0.28, -0.45, 0.85);
+      aimArm(bones.mixamorigRightArm, -1, -0.28, -0.45, 0.85);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 2.05, 0.15);
+      bendElbow(bones.mixamorigRightForeArm, -1, 2.05, 0.15);
+      glowRing.visible = true;
+      glowRing.scale.setScalar(1.3 * pulse);
       phase = w > 0.15 ? 'Ruota il petto a destra · Bacino fermo' : w < -0.15 ? 'Ruota il petto a sinistra · Bacino fermo' : 'Posizione di address · Spalle sciolte';
       break;
     }
 
-    /* ---- 2. SPEED SWINGS ---- */
     case 'speed_swings': {
-      const s = Math.sin(t * 3.1);
-      setAddressPose(rig, 0.38);
-      rig.chest.rotation.y = s * 76 * DEG;
-      rig.spine.rotation.y = s * 28 * DEG;
-      rig.pelvis.rotation.y = s * 30 * DEG;
-      rig.head.rotation.y = -s * 20 * DEG;
-      rig.lArm.sh.rotation.set(-0.95 - Math.abs(s) * 0.28, -0.28, -0.18 - s * 0.2);
-      rig.rArm.sh.rotation.set(-0.95 - Math.abs(s) * 0.28, 0.28, 0.18 - s * 0.2);
-      rig.lArm.el.rotation.x = -0.42;
-      rig.rArm.el.rotation.x = -0.42;
-      rig.club.visible = true;
-      rig.club.rotation.set(-0.65, 0, -0.12);
+      const s = Math.sin(t * 3.0);
+      setAddress(bones, props, 0.36);
+      bones.mixamorigHips.rotation.y = s * 32 * DEG;
+      bones.mixamorigSpine1.rotation.y = s * 28 * DEG;
+      bones.mixamorigSpine2.rotation.y = s * 46 * DEG;
+      bones.mixamorigHead.rotation.y = -s * 24 * DEG;
+      aimArm(bones.mixamorigLeftArm, 1, -0.22 - s * 0.18, -0.58 + Math.abs(s) * 0.25, 0.82);
+      aimArm(bones.mixamorigRightArm, -1, 0.22 - s * 0.18, -0.58 + Math.abs(s) * 0.25, 0.82);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.38);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.38);
+      if (props.clubGroup) {
+        props.clubGroup.visible = true;
+        props.clubGroup.rotation.set(0.0, 0.45, 0.35);
+      }
       phase = s > 0.35 ? 'Backswing carico!' : s < -0.35 ? 'Follow-through veloce!' : 'Passaggio all\'impatto!';
       break;
     }
 
-    /* ---- 3. SQUAT ---- */
     case 'squat': {
       const d = c;
-      rig.pelvis.position.set(0, lerp(0.92, 0.56, d), lerp(0, -0.16, d));
-      rig.spine.rotation.x = lerp(0.05, 0.32, d);
-      rig.chest.rotation.x = lerp(0.03, 0.20, d);
-      rig.lLeg.hip.rotation.x = lerp(0, -1.52, d);
-      rig.rLeg.hip.rotation.x = lerp(0, -1.52, d);
-      rig.lLeg.kn.rotation.x = lerp(0.02, 1.56, d);
-      rig.rLeg.kn.rotation.x = lerp(0.02, 1.56, d);
-      rig.lLeg.an.rotation.x = lerp(0, -0.22, d);
-      rig.rLeg.an.rotation.x = lerp(0, -0.22, d);
-      rig.lLeg.hip.rotation.z = 0.14;
-      rig.rLeg.hip.rotation.z = -0.14;
-      rig.lArm.sh.rotation.x = lerp(-0.1, -1.48, d);
-      rig.rArm.sh.rotation.x = lerp(-0.1, -1.48, d);
-      rig.glowRing.visible = true;
-      rig.glowRing.scale.setScalar(1.25 * pulse);
+      setHipPos(bones, props, 0, lerp(1.01, 0.60, d), lerp(0.02, -0.18, d));
+      bones.mixamorigSpine.rotation.x = lerp(0.04, 0.30, d);
+      bones.mixamorigSpine2.rotation.x = lerp(0.02, 0.16, d);
+      bones.mixamorigLeftUpLeg.rotation.set(lerp(0, -1.52, d), 0, 0.14);
+      bones.mixamorigRightUpLeg.rotation.set(lerp(0, -1.52, d), 0, -0.14);
+      bones.mixamorigLeftLeg.rotation.x = lerp(0.02, 1.56, d);
+      bones.mixamorigRightLeg.rotation.x = lerp(0.02, 1.56, d);
+      bones.mixamorigLeftFoot.rotation.x = lerp(0, -0.22, d);
+      bones.mixamorigRightFoot.rotation.x = lerp(0, -0.22, d);
+      aimArm(bones.mixamorigLeftArm, 1, 0.12, lerp(-0.9, 0.08, d), lerp(0.25, 0.98, d));
+      aimArm(bones.mixamorigRightArm, -1, -0.12, lerp(-0.9, 0.08, d), lerp(0.25, 0.98, d));
+      glowRing.visible = true;
+      glowRing.scale.setScalar(1.25 * pulse);
       phase = d > 0.55 ? '1. Scendi spingendo i fianchi indietro' : '2. Spingi forte dai talloni';
       break;
     }
 
-    /* ---- 4. JUMP SQUAT ---- */
     case 'jump_squat': {
       const jp = (t * 2.5) % (Math.PI * 2);
-      const lift = Math.max(0, Math.sin(jp)) * 0.30;
+      const lift = Math.max(0, Math.sin(jp)) * 0.28;
       const d = Math.max(0, -Math.sin(jp));
-      rig.pelvis.position.set(0, 0.92 + lift - d * 0.34, -d * 0.14);
-      rig.spine.rotation.x = d * 0.32;
-      rig.lLeg.hip.rotation.x = -d * 1.45;
-      rig.rLeg.hip.rotation.x = -d * 1.45;
-      rig.lLeg.kn.rotation.x = d * 1.48;
-      rig.rLeg.kn.rotation.x = d * 1.48;
-      rig.lLeg.an.rotation.x = lift > 0.04 ? 0.5 : -d * 0.2;
-      rig.rLeg.an.rotation.x = lift > 0.04 ? 0.5 : -d * 0.2;
-      rig.lArm.sh.rotation.x = lift > 0.04 ? -2.4 : 0.4 * d;
-      rig.rArm.sh.rotation.x = lift > 0.04 ? -2.4 : 0.4 * d;
-      phase = lift > 0.05 ? 'ESPLODI verso l\'alto!' : 'Atterra morbido e carica';
+      setHipPos(bones, props, 0, 1.0 + lift - d * 0.36, -d * 0.15);
+      bones.mixamorigSpine.rotation.x = d * 0.3;
+      bones.mixamorigLeftUpLeg.rotation.set(-d * 1.42, 0, 0.12);
+      bones.mixamorigRightUpLeg.rotation.set(-d * 1.42, 0, -0.12);
+      bones.mixamorigLeftLeg.rotation.x = d * 1.46;
+      bones.mixamorigRightLeg.rotation.x = d * 1.46;
+      bones.mixamorigLeftFoot.rotation.x = lift > 0.03 ? 0.45 : -d * 0.18;
+      bones.mixamorigRightFoot.rotation.x = lift > 0.03 ? 0.45 : -d * 0.18;
+      if (lift > 0.03) {
+        aimArm(bones.mixamorigLeftArm, 1, 0.25, 0.9, 0.35);
+        aimArm(bones.mixamorigRightArm, -1, -0.25, 0.9, 0.35);
+      } else {
+        aimArm(bones.mixamorigLeftArm, 1, 0.18, -0.7, -0.45 * d + 0.2);
+        aimArm(bones.mixamorigRightArm, -1, -0.18, -0.7, -0.45 * d + 0.2);
+      }
+      phase = lift > 0.04 ? 'ESPLODI verso l\'alto!' : 'Atterra morbido e carica';
       break;
     }
 
-    /* ---- 5. LUNGE TWIST ---- */
     case 'lunge_twist': {
       const d = Math.abs(w);
       const side = w >= 0 ? 1 : -1;
-      rig.pelvis.position.set(0, lerp(0.92, 0.62, d), 0);
-      rig.lLeg.hip.rotation.x = side > 0 ? lerp(0, -1.28, d) : lerp(0, 0.55, d);
-      rig.lLeg.kn.rotation.x = side > 0 ? lerp(0.05, 1.32, d) : lerp(0.05, 1.15, d);
-      rig.rLeg.hip.rotation.x = side < 0 ? lerp(0, -1.28, d) : lerp(0, 0.55, d);
-      rig.rLeg.kn.rotation.x = side < 0 ? lerp(0.05, 1.32, d) : lerp(0.05, 1.15, d);
-      rig.chest.rotation.y = side * d * 55 * DEG;
-      rig.lArm.sh.rotation.set(-1.35, 0, -0.35 * d);
-      rig.rArm.sh.rotation.set(-1.35, 0, 0.35 * d);
-      rig.lArm.el.rotation.x = -0.3;
-      rig.rArm.el.rotation.x = -0.3;
+      setHipPos(bones, props, 0, lerp(1.0, 0.65, d), 0);
+      bones.mixamorigLeftUpLeg.rotation.x = side > 0 ? lerp(0, -1.32, d) : lerp(0, 0.52, d);
+      bones.mixamorigLeftLeg.rotation.x = side > 0 ? lerp(0.04, 1.38, d) : lerp(0.04, 1.15, d);
+      bones.mixamorigRightUpLeg.rotation.x = side < 0 ? lerp(0, -1.32, d) : lerp(0, 0.52, d);
+      bones.mixamorigRightLeg.rotation.x = side < 0 ? lerp(0.04, 1.38, d) : lerp(0.04, 1.15, d);
+      bones.mixamorigSpine2.rotation.y = side * d * 55 * DEG;
+      aimArm(bones.mixamorigLeftArm, 1, 0.28, -0.12, 0.95);
+      aimArm(bones.mixamorigRightArm, -1, -0.28, -0.12, 0.95);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.35);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.35);
       phase = side > 0 ? 'Affondo e torsione a sinistra' : 'Affondo e torsione a destra';
       break;
     }
 
-    /* ---- 6. SPLIT DRIVE ---- */
     case 'split_drive': {
       const drive = c;
-      rig.pelvis.position.set(0, lerp(0.66, 0.94, drive), 0);
-      rig.lLeg.hip.rotation.x = lerp(-1.15, -0.05, drive);
-      rig.lLeg.kn.rotation.x = lerp(1.15, 0.05, drive);
-      rig.rLeg.hip.rotation.x = lerp(0.55, -1.65, drive);
-      rig.rLeg.kn.rotation.x = lerp(1.0, 1.45, drive);
-      rig.lArm.sh.rotation.x = lerp(-1.0, 0.5, drive);
-      rig.rArm.sh.rotation.x = lerp(0.45, -1.55, drive);
-      rig.lArm.el.rotation.x = -1.2;
-      rig.rArm.el.rotation.x = -1.2;
+      setHipPos(bones, props, 0, lerp(0.68, 1.01, drive), 0);
+      bones.mixamorigLeftUpLeg.rotation.x = lerp(-1.18, -0.04, drive);
+      bones.mixamorigLeftLeg.rotation.x = lerp(1.18, 0.04, drive);
+      bones.mixamorigRightUpLeg.rotation.x = lerp(0.55, -1.62, drive);
+      bones.mixamorigRightLeg.rotation.x = lerp(1.05, 1.48, drive);
+      aimArm(bones.mixamorigLeftArm, 1, 0.16, -0.45, lerp(0.85, -0.55, drive));
+      aimArm(bones.mixamorigRightArm, -1, -0.16, -0.45, lerp(-0.55, 0.85, drive));
+      bendElbow(bones.mixamorigLeftForeArm, 1, 1.25);
+      bendElbow(bones.mixamorigRightForeArm, -1, 1.25);
       phase = drive > 0.55 ? 'SPINGI il ginocchio su!' : 'Carica indietro in affondo';
       break;
     }
 
-    /* ---- 7. SKATER HOPS ---- */
     case 'skater_hops': {
-      const x = w * 0.42;
       const side = w >= 0 ? 1 : -1;
-      rig.root.position.x = x;
-      rig.pelvis.position.y = 0.80 + Math.abs(Math.cos(t * 1.9)) * 0.14;
-      rig.spine.rotation.x = 0.32;
-      rig.spine.rotation.z = -side * 0.15;
+      wrapper.position.x = w * 0.42;
+      setHipPos(bones, props, 0, 0.86 + Math.abs(Math.cos(t * 1.9)) * 0.14, 0.02);
+      bones.mixamorigSpine.rotation.set(0.32, 0, -side * 0.14);
       if (side > 0) {
-        rig.lLeg.hip.rotation.set(-0.55, 0, 0.15); rig.lLeg.kn.rotation.x = 0.55;
-        rig.rLeg.hip.rotation.set(0.35, 0, 0.35); rig.rLeg.kn.rotation.x = 0.7;
+        bones.mixamorigLeftUpLeg.rotation.set(-0.55, 0, 0.14); bones.mixamorigLeftLeg.rotation.x = 0.58;
+        bones.mixamorigRightUpLeg.rotation.set(0.32, 0, 0.36); bones.mixamorigRightLeg.rotation.x = 0.72;
       } else {
-        rig.rLeg.hip.rotation.set(-0.55, 0, -0.15); rig.rLeg.kn.rotation.x = 0.55;
-        rig.lLeg.hip.rotation.set(0.35, 0, -0.35); rig.lLeg.kn.rotation.x = 0.7;
+        bones.mixamorigRightUpLeg.rotation.set(-0.55, 0, -0.14); bones.mixamorigRightLeg.rotation.x = 0.58;
+        bones.mixamorigLeftUpLeg.rotation.set(0.32, 0, -0.36); bones.mixamorigLeftLeg.rotation.x = 0.72;
       }
-      rig.lArm.sh.rotation.set(-0.85, 0, side * -0.5); rig.lArm.el.rotation.x = -1.1;
-      rig.rArm.sh.rotation.set(-0.85, 0, side * -0.5); rig.rArm.el.rotation.x = -1.1;
+      aimArm(bones.mixamorigLeftArm, 1, -side * 0.42, -0.32, 0.82);
+      aimArm(bones.mixamorigRightArm, -1, -side * 0.42, -0.32, 0.82);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.95);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.95);
       phase = side > 0 ? 'Salta e stabilizza a sinistra!' : 'Salta e stabilizza a destra!';
       break;
     }
 
-    /* ---- 8. SINGLE LEG HINGE ---- */
     case 'single_leg_hinge': {
       const h = c;
-      rig.pelvis.position.y = 0.90 - h * 0.04;
-      rig.spine.rotation.x = h * 0.72;
-      rig.chest.rotation.x = h * 0.42;
-      rig.lLeg.hip.rotation.x = -h * 0.22;
-      rig.lLeg.kn.rotation.x = h * 0.24;
-      rig.rLeg.hip.rotation.x = h * 1.15;
-      rig.rLeg.kn.rotation.x = 0.06;
-      rig.lArm.sh.rotation.x = h * -0.5;
-      rig.rArm.sh.rotation.x = h * -0.5;
+      setHipPos(bones, props, 0, 0.98 - h * 0.04, 0.02);
+      bones.mixamorigSpine.rotation.x = h * 0.65;
+      bones.mixamorigSpine2.rotation.x = h * 0.45;
+      bones.mixamorigLeftUpLeg.rotation.x = -h * 0.22;
+      bones.mixamorigLeftLeg.rotation.x = h * 0.24;
+      bones.mixamorigRightUpLeg.rotation.x = h * 1.12;
+      aimArm(bones.mixamorigLeftArm, 1, 0.15, -0.95, 0.15 + h * 0.35);
+      aimArm(bones.mixamorigRightArm, -1, -0.15, -0.95, 0.15 + h * 0.35);
       phase = h > 0.5 ? 'Busto avanti · Gamba dietro in linea' : 'Risali spingendo dal gluteo';
       break;
     }
 
-    /* ---- 9. STORK TURN ---- */
     case 'stork_turn': {
-      rig.pelvis.rotation.y = w * 42 * DEG;
-      rig.chest.rotation.y = -w * 15 * DEG;
-      rig.rLeg.hip.rotation.set(-1.35, 0, 0);
-      rig.rLeg.kn.rotation.x = 1.45;
-      rig.lArm.sh.rotation.set(-0.95, -0.5, 0); rig.lArm.el.rotation.x = -1.5;
-      rig.rArm.sh.rotation.set(-0.95, 0.5, 0); rig.rArm.el.rotation.x = -1.5;
+      bones.mixamorigHips.rotation.y = w * 40 * DEG;
+      bones.mixamorigSpine2.rotation.y = -w * 15 * DEG;
+      bones.mixamorigRightUpLeg.rotation.x = -1.35;
+      bones.mixamorigRightLeg.rotation.x = 1.48;
+      aimArm(bones.mixamorigLeftArm, 1, 0.28, -0.45, 0.85);
+      aimArm(bones.mixamorigRightArm, -1, -0.28, -0.45, 0.85);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 1.95);
+      bendElbow(bones.mixamorigRightForeArm, -1, 1.95);
       phase = 'Su una gamba · Ruota il bacino';
       break;
     }
 
-    /* ---- 10. CALF RAISE ---- */
     case 'calf_raise': {
-      const r = c;
-      rig.pelvis.position.y = 0.94 + r * 0.11;
-      rig.lLeg.an.rotation.x = r * 0.58;
-      rig.rLeg.an.rotation.x = r * 0.58;
-      rig.lLeg.hip.rotation.z = 0.07;
-      rig.rLeg.hip.rotation.z = -0.07;
-      rig.lArm.sh.rotation.z = 0.12;
-      rig.rArm.sh.rotation.z = -0.12;
-      phase = r > 0.55 ? 'Spingi alto sugli avampiedi!' : 'Scendi lento e controllato';
+      setHipPos(bones, props, 0, 1.03 + c * 0.1, 0.02);
+      bones.mixamorigLeftFoot.rotation.x = c * 0.56;
+      bones.mixamorigRightFoot.rotation.x = c * 0.56;
+      bones.mixamorigLeftUpLeg.rotation.z = 0.06;
+      bones.mixamorigRightUpLeg.rotation.z = -0.06;
+      phase = c > 0.55 ? 'Spingi alto sugli avampiedi!' : 'Scendi lento e controllato';
       break;
     }
 
-    /* ---- 11. PELVIC TILT ---- */
     case 'pelvic_tilt': {
-      setAddressPose(rig, 0.38);
-      rig.pelvis.rotation.x = w * 22 * DEG;
-      rig.spine.rotation.x = 0.22 - w * 18 * DEG;
-      rig.lArm.sh.rotation.set(-1.1, -0.5, 0); rig.lArm.el.rotation.x = -1.6;
-      rig.rArm.sh.rotation.set(-1.1, 0.5, 0); rig.rArm.el.rotation.x = -1.6;
+      setAddress(bones, props, 0.38);
+      bones.mixamorigHips.rotation.x = w * 20 * DEG;
+      bones.mixamorigSpine.rotation.x = 0.2 - w * 18 * DEG;
+      aimArm(bones.mixamorigLeftArm, 1, 0.28, -0.45, 0.85);
+      aimArm(bones.mixamorigRightArm, -1, -0.28, -0.45, 0.85);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 1.95);
+      bendElbow(bones.mixamorigRightForeArm, -1, 1.95);
       phase = w > 0 ? 'Inarca dolcemente il bacino' : 'Retroversione · Attiva il basso addome';
       break;
     }
 
-    /* ---- 12. HIP CIRCLES ---- */
     case 'hip_circles': {
       const a = t * 2.2;
-      rig.rLeg.hip.rotation.set(-0.95 - Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.45 - 0.15);
-      rig.rLeg.kn.rotation.x = 1.45;
-      rig.lArm.sh.rotation.z = 0.22;
-      rig.rArm.sh.rotation.z = -0.22;
+      bones.mixamorigRightUpLeg.rotation.set(-0.92 - Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.42 - 0.14);
+      bones.mixamorigRightLeg.rotation.x = 1.48;
+      aimArm(bones.mixamorigLeftArm, 1, 0.55, -0.82, 0.1);
+      aimArm(bones.mixamorigRightArm, -1, -0.55, -0.82, 0.1);
       phase = 'Cerchi ampi con il ginocchio';
       break;
     }
 
-    /* ---- 13. SIDE REACH ---- */
     case 'side_reach': {
-      const bend = w * 28 * DEG;
-      rig.spine.rotation.z = bend * 0.55;
-      rig.chest.rotation.z = bend * 0.45;
+      const bend = w * 26 * DEG;
+      bones.mixamorigSpine.rotation.z = bend * 0.5;
+      bones.mixamorigSpine2.rotation.z = bend * 0.5;
       if (w >= 0) {
-        rig.rArm.sh.rotation.z = -2.65;
-        rig.lArm.sh.rotation.z = 0.12;
+        aimArm(bones.mixamorigRightArm, -1, 0.15, 0.96, 0.08);
+        aimArm(bones.mixamorigLeftArm, 1, 0.16, -0.96, 0.05);
       } else {
-        rig.lArm.sh.rotation.z = 2.65;
-        rig.rArm.sh.rotation.z = -0.12;
+        aimArm(bones.mixamorigLeftArm, 1, -0.15, 0.96, 0.08);
+        aimArm(bones.mixamorigRightArm, -1, -0.16, -0.96, 0.05);
       }
       phase = w > 0 ? 'Allunga il fianco destro verso l\'alto' : 'Allunga il fianco sinistro verso l\'alto';
       break;
     }
 
-    /* ---- 14. WALL ANGELS ---- */
     case 'wall_angels': {
-      const slide = c;
-      rig.pelvis.position.set(0, 0.90, -0.05);
-      rig.lLeg.hip.rotation.x = -0.24; rig.rLeg.hip.rotation.x = -0.24;
-      rig.lLeg.kn.rotation.x = 0.26; rig.rLeg.kn.rotation.x = 0.26;
-      rig.lArm.sh.rotation.set(-0.15, 0, lerp(1.25, 2.35, slide));
-      rig.rArm.sh.rotation.set(-0.15, 0, lerp(-1.25, -2.35, slide));
-      rig.lArm.el.rotation.set(-1.35, 0, 0.15);
-      rig.rArm.el.rotation.set(-1.35, 0, -0.15);
-      phase = slide > 0.5 ? 'Scorri in alto aprendo il petto' : 'Tira i gomiti giù e indietro';
+      const sl = c;
+      setHipPos(bones, props, 0, 0.99, -0.04);
+      bones.mixamorigLeftUpLeg.rotation.x = -0.22; bones.mixamorigRightUpLeg.rotation.x = -0.22;
+      bones.mixamorigLeftLeg.rotation.x = 0.24; bones.mixamorigRightLeg.rotation.x = 0.24;
+      aimArm(bones.mixamorigLeftArm, 1, lerp(0.95, 0.52, sl), lerp(-0.1, 0.85, sl), 0.1);
+      aimArm(bones.mixamorigRightArm, -1, lerp(-0.95, -0.52, sl), lerp(-0.1, 0.85, sl), 0.1);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.15, lerp(0.85, 0.98, sl));
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.15, lerp(0.85, 0.98, sl));
+      phase = sl > 0.5 ? 'Scorri in alto aprendo il petto' : 'Tira i gomiti giù e indietro';
       break;
     }
 
-    /* ---- 15. NECK ROTATION ---- */
     case 'neck_rotation': {
-      rig.neck.rotation.y = w * 58 * DEG;
-      rig.head.rotation.y = w * 18 * DEG;
+      bones.mixamorigNeck.rotation.y = w * 48 * DEG;
+      bones.mixamorigHead.rotation.y = w * 26 * DEG;
       phase = w > 0.2 ? 'Ruota il capo a destra · Spalle ferme' : w < -0.2 ? 'Ruota il capo a sinistra · Spalle ferme' : 'Sguardo dritto avanti';
       break;
     }
 
-    /* ---- 16. HAMSTRING FORWARD FOLD ---- */
     case 'hamstring_fold': {
       const f = c;
-      rig.pelvis.position.set(0, 0.92 - f * 0.04, -f * 0.08);
-      rig.spine.rotation.x = f * 1.15;
-      rig.chest.rotation.x = f * 0.65;
-      rig.head.rotation.x = f * 0.45;
-      rig.lLeg.hip.rotation.x = -f * 0.14; rig.lLeg.kn.rotation.x = f * 0.16;
-      rig.rLeg.hip.rotation.x = -f * 0.14; rig.rLeg.kn.rotation.x = f * 0.16;
-      rig.lArm.sh.rotation.x = -f * 1.55;
-      rig.rArm.sh.rotation.x = -f * 1.55;
+      setHipPos(bones, props, 0, 1.0 - f * 0.04, -f * 0.06);
+      bones.mixamorigSpine.rotation.x = f * 0.95;
+      bones.mixamorigSpine2.rotation.x = f * 0.7;
+      bones.mixamorigHead.rotation.x = f * 0.38;
+      bones.mixamorigLeftUpLeg.rotation.x = -f * 0.14; bones.mixamorigLeftLeg.rotation.x = f * 0.16;
+      bones.mixamorigRightUpLeg.rotation.x = -f * 0.14; bones.mixamorigRightLeg.rotation.x = f * 0.16;
+      aimArm(bones.mixamorigLeftArm, 1, 0.12, lerp(-0.95, -0.15, f), f * 0.95);
+      aimArm(bones.mixamorigRightArm, -1, -0.12, lerp(-0.95, -0.15, f), f * 0.95);
       phase = f > 0.55 ? 'Rilassa testa e spalle verso terra' : 'Risali lento una vertebra alla volta';
       break;
     }
 
-    /* ---- 17. STANDING QUAD STRETCH ---- */
     case 'quad_stretch': {
       const pull = c;
-      rig.rLeg.hip.rotation.x = 0.08 + pull * 0.12;
-      rig.rLeg.kn.rotation.x = lerp(1.65, 2.22, pull);
-      rig.rArm.sh.rotation.set(0.45, 0, -0.18);
-      rig.rArm.el.rotation.x = -0.35;
-      rig.lArm.sh.rotation.set(-0.65, 0, 0.2);
-      rig.lArm.el.rotation.x = -0.5;
+      bones.mixamorigRightUpLeg.rotation.x = 0.06 + pull * 0.1;
+      bones.mixamorigRightLeg.rotation.x = lerp(1.68, 2.25, pull);
+      aimArm(bones.mixamorigRightArm, -1, -0.16, -0.82, -0.45);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.45);
+      aimArm(bones.mixamorigLeftArm, 1, 0.25, -0.45, 0.85);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.55);
       phase = 'Tallone al gluteo · Ginocchia vicine';
       break;
     }
 
-    /* ---- 18. WRIST MOBILITY ---- */
     case 'wrist_mobility': {
-      rig.lArm.sh.rotation.set(-1.15, -0.45, 0.1);
-      rig.rArm.sh.rotation.set(-1.15, 0.45, -0.1);
-      rig.lArm.el.rotation.x = -0.95;
-      rig.rArm.el.rotation.x = -0.95;
-      rig.lArm.wr.rotation.set(Math.sin(t * 3.5) * 0.7, 0, Math.cos(t * 3.5) * 0.6);
-      rig.rArm.wr.rotation.set(Math.sin(t * 3.5) * 0.7, 0, -Math.cos(t * 3.5) * 0.6);
+      aimArm(bones.mixamorigLeftArm, 1, 0.18, -0.35, 0.92);
+      aimArm(bones.mixamorigRightArm, -1, -0.18, -0.35, 0.92);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.85, 0.12);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.85, 0.12);
+      bones.mixamorigLeftHand.rotation.set(Math.sin(t * 3.5) * 0.65, 0, Math.cos(t * 3.5) * 0.55);
+      bones.mixamorigRightHand.rotation.set(Math.sin(t * 3.5) * 0.65, 0, -Math.cos(t * 3.5) * 0.55);
       phase = 'Rotazioni ampie e lente dei polsi';
       break;
     }
 
-    /* ---- 19. GRIP ENDURANCE ---- */
     case 'grip_endurance': {
       const open = c;
-      rig.lArm.sh.rotation.set(-1.25, -0.1, 0.12);
-      rig.rArm.sh.rotation.set(-1.25, 0.1, -0.12);
-      rig.lArm.el.rotation.x = -0.85;
-      rig.rArm.el.rotation.x = -0.85;
-      rig.lArm.wr.rotation.x = -0.4 + open * 0.8;
-      rig.rArm.wr.rotation.x = -0.4 + open * 0.8;
-      rig.lArm.wr.scale.setScalar(0.92 + open * 0.28);
-      rig.rArm.wr.scale.setScalar(0.92 + open * 0.28);
+      aimArm(bones.mixamorigLeftArm, 1, 0.15, -0.25, 0.95);
+      aimArm(bones.mixamorigRightArm, -1, -0.15, -0.25, 0.95);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.95, 0.15);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.95, 0.15);
+      bones.mixamorigLeftHand.rotation.x = -0.35 + open * 0.7;
+      bones.mixamorigRightHand.rotation.x = -0.35 + open * 0.7;
       phase = open > 0.5 ? 'Apri le dita con energia!' : 'Stringi forte il pugno!';
       break;
     }
 
-    /* ---- 20. CAT-COW ---- */
     case 'cat_cow': {
-      setAllFoursPose(rig);
-      rig.spine.rotation.x = w * 0.42;
-      rig.chest.rotation.x = w * 0.30;
-      rig.neck.rotation.x = -0.4 - w * 0.55;
+      setAllFours(wrapper, bones, props);
+      bones.mixamorigSpine.rotation.x = w * 0.35;
+      bones.mixamorigSpine2.rotation.x = w * 0.3;
+      bones.mixamorigNeck.rotation.x = -0.4 - w * 0.52;
       phase = w > 0 ? 'Gatto: spingi il dorso verso l\'alto' : 'Mucca: apri petto e guarda avanti';
       break;
     }
 
-    /* ---- 21. BIRD-DOG ---- */
     case 'bird_dog': {
-      setAllFoursPose(rig);
+      setAllFours(wrapper, bones, props);
       const ext = c;
-      rig.lArm.sh.rotation.x = lerp(-Math.PI / 2, -Math.PI + 0.08, ext);
-      rig.rLeg.hip.rotation.x = lerp(-Math.PI / 2, 0.08, ext);
-      rig.rLeg.kn.rotation.x = lerp(Math.PI / 2, 0.04, ext);
+      aimArm(bones.mixamorigLeftArm, 1, 0.05, lerp(0, 0.98, ext), lerp(1, 0.06, ext));
+      bones.mixamorigRightUpLeg.rotation.x = lerp(-Math.PI / 2, 0.06, ext);
+      bones.mixamorigRightLeg.rotation.x = lerp(Math.PI / 2, 0.04, ext);
       phase = ext > 0.5 ? 'Allunga braccio e gamba opposti!' : 'Torna al centro col core attivo';
       break;
     }
 
-    /* ---- 22. THREAD THE NEEDLE ---- */
     case 'thread_needle': {
-      setAllFoursPose(rig);
-      const tw = w;
-      rig.chest.rotation.y = tw * 62 * DEG;
-      rig.rArm.sh.rotation.set(-Math.PI / 2, tw * 0.8, -tw * 1.15);
-      rig.neck.rotation.y = tw * 35 * DEG;
-      phase = tw > 0 ? 'Apri il braccio alto verso il soffitto' : 'Infila il braccio sotto il busto';
+      setAllFours(wrapper, bones, props);
+      bones.mixamorigSpine2.rotation.y = w * 56 * DEG;
+      aimArm(bones.mixamorigRightArm, -1, w > 0 ? -0.95 : 0.72, -w * 0.45, 0.55);
+      bones.mixamorigNeck.rotation.y = w * 32 * DEG;
+      phase = w > 0 ? 'Apri il braccio alto verso il soffitto' : 'Infila il braccio sotto il busto';
       break;
     }
 
-    /* ---- 23. OPEN BOOK ---- */
     case 'open_book': {
-      setSupinePose(rig);
-      rig.root.position.set(0, 0.12, 0.25);
-      // Roll hips onto left side so both stacked knees rest on the mat
-      rig.pelvis.rotation.y = 1.25;
-      rig.lLeg.hip.rotation.x = -1.25; rig.lLeg.kn.rotation.x = 1.45;
-      rig.rLeg.hip.rotation.x = -1.25; rig.rLeg.kn.rotation.x = 1.45;
+      setSupine(wrapper, bones, props);
+      wrapper.position.set(0, 0.14, 0.35);
+      bones.mixamorigHips.rotation.y = 1.25;
+      bones.mixamorigLeftUpLeg.rotation.x = -1.25; bones.mixamorigLeftLeg.rotation.x = 1.48;
+      bones.mixamorigRightUpLeg.rotation.x = -1.25; bones.mixamorigRightLeg.rotation.x = 1.48;
       const op = c;
-      // Rotate chest back open toward the ceiling!
-      rig.chest.rotation.y = -op * 1.22;
-      rig.lArm.sh.rotation.set(-Math.PI / 2, 0, -0.35);
-      rig.rArm.sh.rotation.set(-Math.PI / 2, 0, -op * 1.45);
-      rig.neck.rotation.y = -op * 0.65;
+      bones.mixamorigSpine2.rotation.y = -op * 1.15;
+      aimArm(bones.mixamorigLeftArm, 1, 0.2, 0.05, 0.96);
+      aimArm(bones.mixamorigRightArm, -1, -op * 0.95, 0.12, 1 - op * 0.65);
+      bones.mixamorigNeck.rotation.y = -op * 0.55;
       phase = op > 0.5 ? 'Apri il petto seguendo la mano!' : 'Chiudi lento verso il fianco';
       break;
     }
 
-    /* ---- 24. DEAD BUG ---- */
     case 'dead_bug': {
-      setSupinePose(rig);
+      setSupine(wrapper, bones, props);
       const ext = c;
-      rig.lArm.sh.rotation.x = lerp(-Math.PI / 2, -0.18, ext);
-      rig.rArm.sh.rotation.x = -Math.PI / 2;
-      rig.lLeg.hip.rotation.x = -Math.PI / 2; rig.lLeg.kn.rotation.x = Math.PI / 2;
-      rig.rLeg.hip.rotation.x = lerp(-Math.PI / 2, -0.12, ext);
-      rig.rLeg.kn.rotation.x = lerp(Math.PI / 2, 0.08, ext);
+      aimArm(bones.mixamorigLeftArm, 1, 0.05, lerp(0, 0.95, ext), lerp(1, 0.1, ext));
+      aimArm(bones.mixamorigRightArm, -1, -0.05, 0.0, 1);
+      bones.mixamorigLeftUpLeg.rotation.x = -Math.PI / 2; bones.mixamorigLeftLeg.rotation.x = Math.PI / 2;
+      bones.mixamorigRightUpLeg.rotation.x = lerp(-Math.PI / 2, -0.14, ext);
+      bones.mixamorigRightLeg.rotation.x = lerp(Math.PI / 2, 0.08, ext);
       phase = ext > 0.5 ? 'Estendi braccio e gamba opposti · Schiena piatta!' : 'Richiama al centro con controllo';
       break;
     }
 
-    /* ---- 25. BICYCLE CRUNCH ---- */
     case 'bicycle_crunch': {
-      setSupinePose(rig);
-      const s = w;
-      rig.spine.rotation.x = 0.42;
-      rig.chest.rotation.y = s * 38 * DEG;
-      rig.lArm.sh.rotation.set(-2.1, -0.4, 0.5); rig.lArm.el.rotation.x = -1.8;
-      rig.rArm.sh.rotation.set(-2.1, 0.4, -0.5); rig.rArm.el.rotation.x = -1.8;
-      rig.lLeg.hip.rotation.x = s > 0 ? -1.45 : -0.45; rig.lLeg.kn.rotation.x = s > 0 ? 1.5 : 0.25;
-      rig.rLeg.hip.rotation.x = s < 0 ? -1.45 : -0.45; rig.rLeg.kn.rotation.x = s < 0 ? 1.5 : 0.25;
-      phase = s > 0 ? 'Gomito destro verso ginocchio sinistro!' : 'Gomito sinistro verso ginocchio destro!';
+      setSupine(wrapper, bones, props);
+      bones.mixamorigSpine1.rotation.x = 0.42;
+      bones.mixamorigSpine2.rotation.y = w * 38 * DEG;
+      aimArm(bones.mixamorigLeftArm, 1, 0.65, 0.72, 0.2);
+      aimArm(bones.mixamorigRightArm, -1, -0.65, 0.72, 0.2);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 1.85);
+      bendElbow(bones.mixamorigRightForeArm, -1, 1.85);
+      bones.mixamorigLeftUpLeg.rotation.x = w > 0 ? -1.45 : -0.42; bones.mixamorigLeftLeg.rotation.x = w > 0 ? 1.52 : 0.22;
+      bones.mixamorigRightUpLeg.rotation.x = w < 0 ? -1.45 : -0.42; bones.mixamorigRightLeg.rotation.x = w < 0 ? 1.52 : 0.22;
+      phase = w > 0 ? 'Gomito destro verso ginocchio sinistro!' : 'Gomito sinistro verso ginocchio destro!';
       break;
     }
 
-    /* ---- 26. GLUTE BRIDGE ---- */
     case 'glute_bridge_single': {
-      setSupinePose(rig);
+      setSupine(wrapper, bones, props);
       const up = c;
-      rig.root.position.set(0, 0.09, 0.22);
-      rig.pelvis.position.set(0, 0, up * 0.22);
-      rig.spine.rotation.x = -up * 0.36;
-      rig.lLeg.hip.rotation.x = -0.82 - up * 0.22; rig.lLeg.kn.rotation.x = 2.02; rig.lLeg.an.rotation.x = -0.65;
-      rig.rLeg.hip.rotation.x = -0.82 - up * 0.22; rig.rLeg.kn.rotation.x = 2.02; rig.rLeg.an.rotation.x = -0.65;
-      rig.lArm.sh.rotation.z = 0.26; rig.rArm.sh.rotation.z = -0.26;
+      setHipPos(bones, props, 0, 0, up * 0.22);
+      bones.mixamorigSpine.rotation.x = -up * 0.34;
+      bones.mixamorigLeftUpLeg.rotation.x = -0.82 - up * 0.22; bones.mixamorigLeftLeg.rotation.x = 2.02; bones.mixamorigLeftFoot.rotation.x = -0.65;
+      bones.mixamorigRightUpLeg.rotation.x = -0.82 - up * 0.22; bones.mixamorigRightLeg.rotation.x = 2.02; bones.mixamorigRightFoot.rotation.x = -0.65;
+      aimArm(bones.mixamorigLeftArm, 1, 0.42, -0.9, 0.05);
+      aimArm(bones.mixamorigRightArm, -1, -0.42, -0.9, 0.05);
       phase = up > 0.55 ? 'Strizza forte i glutei in alto!' : 'Scendi vertebra dopo vertebra';
       break;
     }
 
-    /* ---- 27. FIGURE FOUR ---- */
     case 'figure_four': {
-      setSupinePose(rig);
+      setSupine(wrapper, bones, props);
       const pull = c;
-      rig.root.position.set(0, 0.10, 0.25);
-      rig.lLeg.hip.rotation.x = -1.25 - pull * 0.22; rig.lLeg.kn.rotation.x = 1.65;
-      rig.rLeg.hip.rotation.set(-1.35 - pull * 0.22, 0.35, -0.58);
-      rig.rLeg.kn.rotation.x = 1.72;
-      rig.lArm.sh.rotation.x = -0.95; rig.rArm.sh.rotation.x = -0.95;
+      bones.mixamorigLeftUpLeg.rotation.x = -1.25 - pull * 0.22; bones.mixamorigLeftLeg.rotation.x = 1.62;
+      bones.mixamorigRightUpLeg.rotation.set(-1.35 - pull * 0.22, 0.32, -0.55); bones.mixamorigRightLeg.rotation.x = 1.72;
+      aimArm(bones.mixamorigLeftArm, 1, 0.16, -0.5, 0.85);
+      aimArm(bones.mixamorigRightArm, -1, -0.16, -0.5, 0.85);
       phase = 'Tira la coscia verso il petto · Respira';
       break;
     }
 
-    /* ---- 28. SPINAL TWIST ---- */
     case 'spinal_twist': {
-      setSupinePose(rig);
-      rig.lArm.sh.rotation.z = 1.45;
-      rig.rArm.sh.rotation.z = -1.45;
-      rig.pelvis.rotation.y = w * 55 * DEG;
-      rig.lLeg.hip.rotation.x = -1.35; rig.lLeg.kn.rotation.x = 1.55;
-      rig.rLeg.hip.rotation.x = -1.35; rig.rLeg.kn.rotation.x = 1.55;
+      setSupine(wrapper, bones, props);
+      bones.mixamorigLeftArm.quaternion.identity();
+      bones.mixamorigRightArm.quaternion.identity();
+      bones.mixamorigHips.rotation.y = w * 55 * DEG;
+      bones.mixamorigLeftUpLeg.rotation.x = -1.35; bones.mixamorigLeftLeg.rotation.x = 1.55;
+      bones.mixamorigRightUpLeg.rotation.x = -1.35; bones.mixamorigRightLeg.rotation.x = 1.55;
       phase = w > 0 ? 'Ginocchia a destra · Spalle a terra' : 'Ginocchia a sinistra · Respira';
       break;
     }
 
-    /* ---- 29. PUSHUP ---- */
     case 'pushup': {
       const d = c;
-      rig.root.rotation.x = Math.PI / 2 - lerp(0.32, 0.08, d);
-      rig.root.position.set(0, lerp(0.46, 0.19, d), -0.15);
-      rig.pelvis.position.set(0, 0, 0);
-      rig.lArm.sh.rotation.set(-Math.PI / 2 + d * 0.65, 0, 0.08);
-      rig.rArm.sh.rotation.set(-Math.PI / 2 + d * 0.65, 0, -0.08);
-      rig.lArm.el.rotation.x = -d * 1.45;
-      rig.rArm.el.rotation.x = -d * 1.45;
+      wrapper.rotation.x = Math.PI / 2 - lerp(0.30, 0.08, d);
+      wrapper.position.set(0, lerp(0.45, 0.18, d), -0.35);
+      setHipPos(bones, props, 0, 0, 0);
+      aimArm(bones.mixamorigLeftArm, 1, lerp(0.12, 0.65, d), lerp(-0.18, -0.32, d), lerp(0.96, 0.65, d));
+      aimArm(bones.mixamorigRightArm, -1, lerp(-0.12, -0.65, d), lerp(-0.18, -0.32, d), lerp(0.96, 0.65, d));
+      bendElbow(bones.mixamorigLeftForeArm, 1, d * 1.35);
+      bendElbow(bones.mixamorigRightForeArm, -1, d * 1.35);
       phase = d > 0.5 ? 'Scendi compatto col petto!' : 'SPINGI su forte!';
       break;
     }
 
-    /* ---- 30. SHOULDER TAPS ---- */
     case 'shoulder_taps': {
-      rig.root.rotation.x = Math.PI / 2 - 0.30;
-      rig.root.position.set(0, 0.44, -0.15);
-      rig.pelvis.position.set(0, 0, 0);
-      const tapL = w > 0.25;
-      const tapR = w < -0.25;
-      rig.lArm.sh.rotation.set(tapL ? -2.0 : -Math.PI / 2 + 0.28, 0, tapL ? -0.55 : 0.1);
-      rig.lArm.el.rotation.x = tapL ? -1.4 : -0.05;
-      rig.rArm.sh.rotation.set(tapR ? -2.0 : -Math.PI / 2 + 0.28, 0, tapR ? 0.55 : -0.1);
-      rig.rArm.el.rotation.x = tapR ? -1.4 : -0.05;
+      wrapper.rotation.x = Math.PI / 2 - 0.28;
+      wrapper.position.set(0, 0.44, -0.35);
+      setHipPos(bones, props, 0, 0, 0);
+      const tapL = w > 0.25, tapR = w < -0.25;
+      aimArm(bones.mixamorigLeftArm, 1, tapL ? -0.45 : 0.12, tapL ? 0.35 : -0.18, tapL ? 0.72 : 0.96);
+      bendElbow(bones.mixamorigLeftForeArm, 1, tapL ? 1.55 : 0.08);
+      aimArm(bones.mixamorigRightArm, -1, tapR ? 0.45 : -0.12, tapR ? 0.35 : -0.18, tapR ? 0.72 : 0.96);
+      bendElbow(bones.mixamorigRightForeArm, -1, tapR ? 1.55 : 0.08);
       phase = tapL ? 'Tocca la spalla destra · Bacino fermo!' : tapR ? 'Tocca la spalla sinistra · Bacino fermo!' : 'Plank alto di ferro!';
       break;
     }
 
-    /* ---- 31. SIDE PLANK ---- */
     case 'side_plank': {
-      const lift = c * 0.08;
-      rig.pelvis.position.set(0, 0, 0);
-      rig.root.rotation.set(0, -Math.PI / 2, Math.PI / 2 - 0.14);
-      rig.root.position.set(0, 0.18 + lift, 0.0);
-      rig.rArm.sh.rotation.set(0, 0, -Math.PI / 2 + 0.14);
-      rig.rArm.el.rotation.x = -1.35;
-      rig.lArm.sh.rotation.z = 1.48;
+      wrapper.rotation.set(0, -Math.PI / 2, Math.PI / 2 - 0.14);
+      wrapper.position.set(0, 0.2 + c * 0.07, 0);
+      setHipPos(bones, props, 0, 0, 0);
+      aimArm(bones.mixamorigRightArm, -1, -0.1, -0.98, 0.15);
+      aimArm(bones.mixamorigLeftArm, 1, 0.98, 0.12, 0);
       phase = 'Spingi il fianco verso l\'alto!';
       break;
     }
 
-    /* ---- 32. SUPERMAN Y-T-W ---- */
     case 'superman_ytw': {
-      setPronePose(rig);
+      setProne(wrapper, bones, props);
       const lift = c;
-      rig.chest.rotation.x = -lift * 0.34;
-      rig.lLeg.hip.rotation.x = lift * 0.25;
-      rig.rLeg.hip.rotation.x = lift * 0.25;
-      rig.lArm.sh.rotation.set(-Math.PI + lift * 0.35, 0, 0.48);
-      rig.rArm.sh.rotation.set(-Math.PI + lift * 0.35, 0, -0.48);
+      bones.mixamorigSpine2.rotation.x = -lift * 0.32;
+      bones.mixamorigLeftUpLeg.rotation.x = lift * 0.22;
+      bones.mixamorigRightUpLeg.rotation.x = lift * 0.22;
+      aimArm(bones.mixamorigLeftArm, 1, 0.48, 0.85, -lift * 0.38);
+      aimArm(bones.mixamorigRightArm, -1, -0.48, 0.85, -lift * 0.38);
       phase = lift > 0.5 ? 'Apri e stringi le scapole in alto!' : 'Rilassa verso terra con controllo';
       break;
     }
 
-    /* ---- 33. SCORPION STRETCH ---- */
     case 'scorpion_stretch': {
-      setPronePose(rig);
-      rig.lArm.sh.rotation.z = 1.45;
-      rig.rArm.sh.rotation.z = -1.45;
-      rig.pelvis.rotation.y = w * 35 * DEG;
-      rig.rLeg.hip.rotation.set(0.45, 0, w > 0 ? 0.55 : 0);
-      rig.rLeg.kn.rotation.x = 1.35;
+      setProne(wrapper, bones, props);
+      bones.mixamorigLeftArm.quaternion.identity();
+      bones.mixamorigRightArm.quaternion.identity();
+      bones.mixamorigHips.rotation.y = w * 35 * DEG;
+      bones.mixamorigRightUpLeg.rotation.set(0.45, 0, w > 0 ? 0.55 : 0);
+      bones.mixamorigRightLeg.rotation.x = 1.38;
       phase = 'Porta il piede oltre la gamba opposta · Petto a terra';
       break;
     }
 
-    /* ---- 34. CHILD'S POSE ---- */
     case 'child_pose': {
-      rig.root.rotation.x = Math.PI / 2 + 0.14;
-      rig.root.position.set(0, 0.26, -0.2);
-      rig.lLeg.hip.rotation.x = -2.25; rig.lLeg.kn.rotation.x = 2.45;
-      rig.rLeg.hip.rotation.x = -2.25; rig.rLeg.kn.rotation.x = 2.45;
-      rig.lArm.sh.rotation.set(-Math.PI + 0.25, 0, 0.18);
-      rig.rArm.sh.rotation.set(-Math.PI + 0.25, 0, -0.18);
-      rig.neck.rotation.x = 0.2;
+      wrapper.rotation.x = Math.PI / 2 + 0.12;
+      wrapper.position.set(0, 0.28, -0.25);
+      setHipPos(bones, props, 0, 0, 0);
+      bones.mixamorigLeftUpLeg.rotation.x = -2.2; bones.mixamorigLeftLeg.rotation.x = 2.4;
+      bones.mixamorigRightUpLeg.rotation.x = -2.2; bones.mixamorigRightLeg.rotation.x = 2.4;
+      aimArm(bones.mixamorigLeftArm, 1, 0.22, 0.96, -0.18);
+      aimArm(bones.mixamorigRightArm, -1, -0.22, 0.96, -0.18);
       phase = 'Respira profondo rilassando tutta la schiena';
       break;
     }
 
-    /* ---- 35. HIP 90/90 ---- */
     case 'hip_9090': {
-      const s = w;
-      rig.pelvis.position.set(0, 0.16, 0);
-      rig.spine.rotation.x = -0.1;
-      rig.lLeg.hip.rotation.set(-1.35, -s * 0.65, 0.45 + s * 0.3);
-      rig.lLeg.kn.rotation.x = 1.55;
-      rig.rLeg.hip.rotation.set(-1.35, -s * 0.65, -0.45 + s * 0.3);
-      rig.rLeg.kn.rotation.x = 1.55;
-      rig.lArm.sh.rotation.set(0.35, 0, 0.45);
-      rig.rArm.sh.rotation.set(0.35, 0, -0.45);
-      phase = s > 0 ? 'Ruota le ginocchia a sinistra' : 'Ruota le ginocchia a destra';
+      setHipPos(bones, props, 0, 0.18, 0);
+      bones.mixamorigSpine.rotation.x = -0.1;
+      bones.mixamorigLeftUpLeg.rotation.set(-1.35, -w * 0.62, 0.45 + w * 0.28);
+      bones.mixamorigLeftLeg.rotation.x = 1.55;
+      bones.mixamorigRightUpLeg.rotation.set(-1.35, -w * 0.62, -0.45 + w * 0.28);
+      bones.mixamorigRightLeg.rotation.x = 1.55;
+      phase = w > 0 ? 'Ruota le ginocchia a sinistra' : 'Ruota le ginocchia a destra';
       break;
     }
 
-    /* ---- 36. RUSSIAN TWIST ---- */
     case 'russian_twist': {
-      rig.pelvis.position.set(0, 0.18, 0);
-      rig.spine.rotation.x = -0.52;
-      rig.chest.rotation.y = w * 62 * DEG;
-      rig.lLeg.hip.rotation.x = -1.25; rig.lLeg.kn.rotation.x = 1.35;
-      rig.rLeg.hip.rotation.x = -1.25; rig.rLeg.kn.rotation.x = 1.35;
-      rig.lArm.sh.rotation.set(-1.15, -0.25, 0.08); rig.lArm.el.rotation.x = -0.55;
-      rig.rArm.sh.rotation.set(-1.15, 0.25, -0.08); rig.rArm.el.rotation.x = -0.55;
+      setHipPos(bones, props, 0, 0.2, 0);
+      bones.mixamorigSpine.rotation.x = -0.5;
+      bones.mixamorigSpine2.rotation.y = w * 60 * DEG;
+      bones.mixamorigLeftUpLeg.rotation.x = -1.25; bones.mixamorigLeftLeg.rotation.x = 1.35;
+      bones.mixamorigRightUpLeg.rotation.x = -1.25; bones.mixamorigRightLeg.rotation.x = 1.35;
+      aimArm(bones.mixamorigLeftArm, 1, 0.12, -0.35, 0.92);
+      aimArm(bones.mixamorigRightArm, -1, -0.12, -0.35, 0.92);
+      bendElbow(bones.mixamorigLeftForeArm, 1, 0.55);
+      bendElbow(bones.mixamorigRightForeArm, -1, 0.55);
       phase = w > 0 ? 'Torsione forte a sinistra!' : 'Torsione forte a destra!';
       break;
     }
 
-    /* ---- 37. BREATHING 4-6 ---- */
     case 'breathing': {
       const insp = Math.sin(t * 1.15) > 0;
-      const expand = c;
-      rig.chest.scale.set(1 + expand * 0.08, 1 + expand * 0.03, 1 + expand * 0.12);
-      rig.lArm.sh.rotation.set(-0.2 - expand * 0.15, 0, 0.18 + expand * 0.22);
-      rig.rArm.sh.rotation.set(-0.2 - expand * 0.15, 0, -0.18 - expand * 0.22);
-      rig.glowRing.visible = true;
-      rig.glowRing.position.set(0, 1.28, 0.0);
-      rig.glowRing.rotation.set(0, 0, 0);
-      rig.glowRing.scale.setScalar(0.95 + expand * 0.55);
+      bones.mixamorigSpine2.scale.set(1 + c * 0.05, 1, 1 + c * 0.08);
+      aimArm(bones.mixamorigLeftArm, 1, 0.22 + c * 0.25, -0.95, 0.1);
+      aimArm(bones.mixamorigRightArm, -1, -0.22 - c * 0.25, -0.95, 0.1);
+      glowRing.visible = true;
+      glowRing.position.set(0, 1.32, 0);
+      glowRing.rotation.set(0, 0, 0);
+      glowRing.scale.setScalar(0.95 + c * 0.52);
       phase = insp ? 'INSPIRA lento dal naso (4s)' : 'ESPIRA morbido dalla bocca (6s)';
       break;
     }
 
-    default: {
-      rig.chest.scale.set(1, 1, 1);
+    default:
       phase = 'Esegui con controllo';
       break;
-    }
   }
-  if (id !== 'breathing') rig.chest.scale.set(1, 1, 1);
-  if (id !== 'grip_endurance') {
-    rig.lArm.wr.scale.set(1, 1, 1);
-    rig.rArm.wr.scale.set(1, 1, 1);
-  }
+  if (id !== 'breathing' && bones.mixamorigSpine2) bones.mixamorigSpine2.scale.set(1, 1, 1);
   return phase;
 }
 
@@ -924,115 +753,125 @@ class SceneController {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(this.colors.stageBg);
-    this.scene.fog = new THREE.Fog(this.colors.stageBg, 6.5, 13);
+    this.scene.fog = new THREE.Fog(this.colors.stageBg, 7, 14);
 
-    this.camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 30);
+    // Real PBR studio reflections via RoomEnvironment!
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    this.camera = new THREE.PerspectiveCamera(34, 16 / 10, 0.1, 30);
 
     // 3-point studio lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xbdd1c6, 1.05);
-    this.scene.add(hemi);
-
-    const key = new THREE.DirectionalLight(0xfff7ea, 1.5);
-    key.position.set(2.4, 4.4, 2.8);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xbcd0c5, 0.85));
+    const key = new THREE.DirectionalLight(0xfff8ed, 1.35);
+    key.position.set(2.4, 4.5, 2.9);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.near = 0.5;
-    key.shadow.camera.far = 12;
     const sc = 2.0;
-    key.shadow.camera.left = -sc;
-    key.shadow.camera.right = sc;
-    key.shadow.camera.top = sc;
-    key.shadow.camera.bottom = -sc;
-    key.shadow.bias = -0.0005;
+    key.shadow.camera.left = -sc; key.shadow.camera.right = sc;
+    key.shadow.camera.top = sc; key.shadow.camera.bottom = -sc;
+    key.shadow.camera.near = 0.5; key.shadow.camera.far = 12;
+    key.shadow.bias = -0.0004;
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x88e6c2, 0.72);
-    rim.position.set(-2.6, 2.6, -2.6);
+    const rim = new THREE.DirectionalLight(0x9eead0, 0.65);
+    rim.position.set(-2.5, 2.6, -2.5);
     this.scene.add(rim);
 
-    // Studio floor + grid + perspective exercise mat
+    // Studio floor & textured stitched exercise mat
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(10, 48),
-      new THREE.MeshStandardMaterial({ color: this.colors.floor, roughness: 0.92, metalness: 0.0 })
+      new THREE.CircleGeometry(12, 48),
+      new THREE.MeshStandardMaterial({ color: this.colors.floor, roughness: 0.9, metalness: 0.0 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
+    const matTex = createMatTexture(this.colors.mat, this.colors.matTrim);
     const matMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.10, 0.02, 2.05),
-      new THREE.MeshStandardMaterial({ color: this.colors.mat, roughness: 0.86, metalness: 0.02 })
+      new THREE.BoxGeometry(1.12, 0.022, 2.15),
+      new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.82, metalness: 0.02 })
     );
-    matMesh.position.set(0, 0.01, 0);
+    matMesh.position.set(0, 0.011, 0);
     matMesh.receiveShadow = true;
     this.scene.add(matMesh);
 
-    const matBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(1.14, 0.016, 2.09),
-      new THREE.MeshStandardMaterial({ color: this.colors.matTrim, roughness: 0.9 })
-    );
-    matBorder.position.set(0, 0.008, 0);
-    matBorder.receiveShadow = true;
-    this.scene.add(matBorder);
-
-    // Subtle orientation ring on floor
     const grid = new THREE.GridHelper(6, 12, this.colors.matTrim, this.colors.floor);
     grid.position.y = 0.002;
-    grid.material.opacity = this.colors.isDark ? 0.25 : 0.35;
+    grid.material.opacity = this.colors.isDark ? 0.2 : 0.3;
     grid.material.transparent = true;
     this.scene.add(grid);
 
-    // Athlete rig
-    this.rig = buildGolferRig(this.colors);
-    this.scene.add(this.rig.root);
-    this.scene.add(this.rig.glowRing);
+    // Focus glow ring
+    this.glowMat = new THREE.MeshBasicMaterial({ color: this.colors.highlight, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    this.glowRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.28, 36), this.glowMat);
+    this.glowRing.visible = false;
+    this.scene.add(this.glowRing);
 
-    // Orbit camera state (drag to rotate 360°!)
-    this.yaw = 0.58;   // friendly 3/4 view by default
-    this.pitch = 0.24;
-    this.dist = 3.05;
-    this.targetY = 0.86;
+    // Load skinned Xbot asynchronously (instant after first cached load!)
+    this.wrapper = new THREE.Group();
+    this.scene.add(this.wrapper);
+    this.bones = null;
+    this.props = {};
+    this.ready = false;
+    this.surfaceMat = new THREE.MeshStandardMaterial({ color: this.colors.surface, roughness: 0.42, metalness: 0.08 });
+    this.jointMat = new THREE.MeshStandardMaterial({ color: this.colors.joint, roughness: 0.46, metalness: 0.14 });
+
+    loadXbotTemplate().then((tpl) => {
+      const { root, bones } = cloneSkinnedScene(tpl);
+      root.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+          o.material = o.name.includes('Surface') ? this.surfaceMat : this.jointMat;
+        }
+      });
+      this.wrapper.add(root);
+      this.bones = bones;
+      this.props = attachGolfProps(bones, this.colors);
+      this.ready = true;
+    }).catch((err) => console.warn('Xbot GLB load error:', err));
+
+    // Orbit camera state
+    this.yaw = 0.55;
+    this.pitch = 0.22;
+    this.dist = 4.15;
+    this.targetY = 0.96;
+    this.lastExId = null;
     this.bindOrbit();
     this.resize();
   }
 
   bindOrbit() {
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
+    let dragging = false, lastX = 0, lastY = 0;
     this.canvas.style.touchAction = 'none';
     this.canvas.style.cursor = 'grab';
-
     this.canvas.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
       this.canvas.style.cursor = 'grabbing';
       try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      this.yaw -= dx * 0.011;
-      this.pitch = clamp(this.pitch + dy * 0.008, 0.08, 0.95);
+      this.yaw -= (e.clientX - lastX) * 0.011;
+      this.pitch = clamp(this.pitch + (e.clientY - lastY) * 0.008, 0.08, 0.95);
+      lastX = e.clientX; lastY = e.clientY;
     });
-    const endDrag = () => { dragging = false; this.canvas.style.cursor = 'grab'; };
-    this.canvas.addEventListener('pointerup', endDrag);
-    this.canvas.addEventListener('pointercancel', endDrag);
-    this.canvas.addEventListener('pointerleave', endDrag);
+    const end = () => { dragging = false; this.canvas.style.cursor = 'grab'; };
+    this.canvas.addEventListener('pointerup', end);
+    this.canvas.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('pointerleave', end);
   }
 
   setCameraPreset(preset) {
-    if (preset === 'front') { this.yaw = 0; this.pitch = 0.16; this.dist = 3.0; }
-    else if (preset === 'side') { this.yaw = Math.PI / 2; this.pitch = 0.14; this.dist = 3.05; }
-    else { this.yaw = 0.58; this.pitch = 0.24; this.dist = 3.05; } // 3/4 view
+    if (preset === 'front') { this.yaw = 0; this.pitch = 0.14; }
+    else if (preset === 'side') { this.yaw = Math.PI / 2; this.pitch = 0.14; }
+    else { this.yaw = 0.55; this.pitch = 0.22; }
   }
 
   applyTheme() {
@@ -1040,6 +879,8 @@ class SceneController {
     this.colors = c;
     this.scene.background.setHex(c.stageBg);
     this.scene.fog.color.setHex(c.stageBg);
+    this.surfaceMat.color.setHex(c.surface);
+    this.jointMat.color.setHex(c.joint);
   }
 
   resize() {
@@ -1052,11 +893,16 @@ class SceneController {
   }
 
   render(exId, tSec, labelEl) {
-    const phase = applyExercisePose(this.rig, exId, tSec);
+    if (this.ready && this.bones) {
+      const phase = applyPose(this.wrapper, this.bones, this.props, this.glowRing, this.glowMat, exId, tSec);
+      if (labelEl) labelEl.textContent = phase;
+    } else if (labelEl) {
+      labelEl.textContent = 'Caricamento modello 3D...';
+    }
     const floorSet = new Set(['open_book','thread_needle','cat_cow','bird_dog','dead_bug','side_plank','glute_bridge_single','figure_four','spinal_twist','child_pose','scorpion_stretch','hip_9090','superman_ytw','pushup','shoulder_taps','russian_twist','bicycle_crunch']);
     const isFloor = floorSet.has(exId);
-    const desiredY = exId === 'jump_squat' ? 1.08 : (isFloor ? 0.38 : 0.96);
-    const desiredDist = exId === 'jump_squat' ? 4.62 : (isFloor ? 3.30 : 4.12);
+    const desiredY = exId === 'jump_squat' ? 1.08 : (isFloor ? 0.36 : 0.96);
+    const desiredDist = exId === 'jump_squat' ? 4.65 : (isFloor ? 3.35 : 4.18);
     if (this.lastExId !== exId) {
       this.targetY = desiredY;
       this.dist = desiredDist;
@@ -1072,7 +918,6 @@ class SceneController {
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(0, this.targetY, 0);
     this.renderer.render(this.scene, this.camera);
-    if (labelEl) labelEl.textContent = phase;
   }
 }
 

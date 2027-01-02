@@ -466,7 +466,7 @@ function syncVisual(ex, canvasEl, videoEl, iframeEl, ytLinkEl, modeBadgeEl) {
     if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = 'about:blank'; }
     canvasEl.classList.remove('hidden');
     const gl = isWebGLAvailable();
-    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D · v11' : '2D · v11';
+    if (modeBadgeEl) modeBadgeEl.textContent = gl ? '3D · v12' : '2D · v12';
     setCredit(gl ? 'Modello 3D interattivo: trascina per ruotare 360° o usa i tasti 3/4, Fronte e Lato.' : (navigator.onLine === false ? 'Modalità offline attiva: loop animato 60fps.' : ''));
   }
   updateVideoModeButtons();

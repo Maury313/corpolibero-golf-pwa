@@ -1,5 +1,4 @@
-// CorpoLibero Golf PWA — Service Worker v10 (Network-First App Shell + Cache-First Audio/Vendor)
-const CACHE_NAME = 'corpolibero-golf-v11';
+const CACHE_NAME = 'corpolibero-golf-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +10,10 @@ const ASSETS = [
   './js/demo.js',
   './js/demo3d.js',
   './js/vendor/three.module.min.js',
+  './js/vendor/GLTFLoader.js',
+  './js/vendor/BufferGeometryUtils.js',
+  './js/vendor/RoomEnvironment.js',
+  './js/vendor/Xbot.glb',
   './js/voice.js',
   './audio/manifest.json',
   './icons/icon.svg',
